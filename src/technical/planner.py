@@ -392,7 +392,10 @@ def build_position_plan(
         # Valid entry window below maximum_acceptable_price!
         first_target_w = raw_weights[0] if raw_weights else 0.40
         # Consider initial tranche filled once the open position covers >= 80% of Tramo 1 (handles whole-share rounding)
-        tranche1_filled = pos_pct >= (first_target_w * pcfg["tranche_filled_share"]) and pos_pct > 0.0
+        # Once any initial entry exists in portfolio (`pos_pct > 0`), "Tramo adicional disponible"
+        # (`ENTER_PARTIAL`) is shown ONLY when price reaches a recommended support level to average down;
+        # otherwise the plan advises waiting for a pullback (`WAIT_FOR_PULLBACK`).
+        tranche1_filled = pos_pct > 0.0
         distinct_supports = [
             sup for sup in valid_supports
             if (price - float(sup["upper_bound"])) >= pcfg["support_min_distance_atr"] * atr

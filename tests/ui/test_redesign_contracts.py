@@ -526,3 +526,52 @@ def test_weekly_review_dismiss_deep_read_news_filter_and_liquidity(tmp_path: Pat
     assert "Filtrar ticker" not in j_html
     m_html = client.get("/macro").text
     assert "Termómetro interno" not in m_html
+
+    # 9. Voiding a liquidity-funded trade restores cash_eur accurately
+    conn_v = db.connect()
+    try:
+        liq_tr = conn_v.execute(
+            "SELECT id, cash_delta_eur FROM portfolio_trade WHERE voided_at IS NULL ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        assert liq_tr is not None and float(liq_tr["cash_delta_eur"]) == pytest.approx(-1000.0)
+        tid_to_void = int(liq_tr["id"])
+    finally:
+        conn_v.close()
+    r_void = client.post(f"/portfolio/trade/{tid_to_void}/void", follow_redirects=False)
+    assert r_void.status_code == 303 and "err=" not in r_void.headers["location"]
+    assert user_settings.value("cash_eur") == pytest.approx(5000.0)
+
+    # 10. Tolerant company search: unknown ticker redirects cleanly (no raw JSON 404), name search works
+    r_miss = client.get("/company/search?q=ZZZZZ", follow_redirects=False)
+    assert r_miss.status_code == 303 and "err=" in r_miss.headers["location"]
+    r_direct_miss = client.get("/company/ZZZZZ", follow_redirects=False)
+    assert r_direct_miss.status_code == 303 and "err=" in r_direct_miss.headers["location"]
+    r_name = client.get("/company/search?q=Apple", follow_redirects=False)
+    assert r_name.status_code == 303 and "/company/AAPL" in r_name.headers["location"]
+
+    # 11. Dinero nuevo tab inside Cartera accepts arbitrary amounts (1255, 0) cleanly
+    alloc_1255 = client.get("/portfolio?tab=dinero-nuevo&amount=1255&currency=USD")
+    assert alloc_1255.status_code == 200 and 'value="1255.0"' in alloc_1255.text
+    alloc_zero = client.get("/portfolio?tab=dinero-nuevo&amount=0&currency=EUR")
+    assert alloc_zero.status_code == 200 and 'value="0.0"' in alloc_zero.text
+
+    # 12. Legacy absolute path & relative runs/... path resolution in db.resolve_path & FastRun
+    run_dir = tmp_path / "runs" / "2026-12-07_value-investing"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "company_scores.json").write_text(
+        json.dumps({"data_cutoff": "2026-12-07", "strategy_id": "VALUE_INVESTING", "strategy_version": "2.2.0", "companies": []}),
+        encoding="utf-8",
+    )
+    assert db.resolve_path("runs/2026-12-07_value-investing") == run_dir
+    assert db.resolve_path(r"C:\old_folder\federales\data\runs\2026-12-07_value-investing") == run_dir
+    from src.deep.fast_reader import read_fast_run
+    fr = read_fast_run("runs/2026-12-07_value-investing")
+    assert fr.strategy_id == "VALUE_INVESTING"
+
+    # 13. Watchlist eligible_options excludes open portfolio (cik, strategy_id) pairs
+    from src.ui import data as ui_data
+    wl_v = ui_data.load_watchlist_view()
+    assert not any(
+        e["ticker"] == "AAPL" and e["strategy_id"] == "VALUE_INVESTING"
+        for e in wl_v["eligible_options"]
+    )

@@ -13,16 +13,16 @@
       width: container.clientWidth,
       height: 460,
       layout: {
-        background: { type: "solid", color: dark ? "#182433" : "#ffffff" },
-        textColor: dark ? "#cbd5e1" : "#334155"
+        background: { type: "solid", color: dark ? "#171c19" : "#ffffff" },
+        textColor: dark ? "#cbd5e1" : "#4e4840"
       },
       grid: {
-        vertLines: { color: dark ? "#243447" : "#f1f5f9" },
-        horzLines: { color: dark ? "#243447" : "#f1f5f9" }
+        vertLines: { color: dark ? "#252d28" : "#efeae0" },
+        horzLines: { color: dark ? "#252d28" : "#efeae0" }
       },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      rightPriceScale: { borderColor: dark ? "#334155" : "#cbd5e1" },
-      timeScale: { borderColor: dark ? "#334155" : "#cbd5e1" }
+      rightPriceScale: { borderColor: dark ? "#3b463f" : "#cfc5b4" },
+      timeScale: { borderColor: dark ? "#3b463f" : "#cfc5b4" }
     });
 
     var candles = chart.addCandlestickSeries({
@@ -39,15 +39,15 @@
     var cb50 = document.getElementById("toggle-sma50");
     var cb200 = document.getElementById("toggle-sma200");
 
-    s20 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+    s20 = chart.addLineSeries({ color: dark ? "#fbbf24" : "#b45309", lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false });
     s20.setData(CHART_DATA.sma20);
     if (cb20) s20.applyOptions({ visible: cb20.checked });
 
-    s50 = chart.addLineSeries({ color: "#3b82f6", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false });
+    s50 = chart.addLineSeries({ color: dark ? "#60a5fa" : "#1d4ed8", lineWidth: 2.0, priceLineVisible: false, lastValueVisible: false });
     s50.setData(CHART_DATA.sma50);
     if (cb50) s50.applyOptions({ visible: cb50.checked });
 
-    s200 = chart.addLineSeries({ color: "#a855f7", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+    s200 = chart.addLineSeries({ color: dark ? "#c084fc" : "#9333ea", lineWidth: 2.0, priceLineVisible: false, lastValueVisible: false });
     s200.setData(CHART_DATA.sma200);
     if (cb200) s200.applyOptions({ visible: cb200.checked });
 

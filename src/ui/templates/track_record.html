@@ -123,10 +123,10 @@
       <div class="card-body py-2 px-3">
         <div class="d-flex flex-wrap align-items-center gap-3">
           <div class="d-flex align-items-center gap-1">
-            <button type="button" class="btn btn-sm btn-outline-secondary tr-rec-chip active" id="btn-rec" title="Combinación elegida para producción: Value ≥ 85, Compounders ≥ 80, Small ≥ 80 con veto DEEP (E2)">
+            <button type="button" class="btn btn-sm btn-outline-secondary tr-rec-chip active" id="btn-rec" title="Política de referencia del estudio histórico: Value ≥ 85, Compounders ≥ 80, Small ≥ 80 con veto DEEP (E2)">
               Política aprobada
             </button>
-            {{ info_tip('tr-rec', 'Activa la combinación elegida tras el estudio histórico para producción: Value Investing ≥ 85, Compounders ≥ 80 y Small Caps ≥ 80, con veto automático DEEP (E2) y bandas Macro. Si pulsas un Umbral o Escalón uniforme, pasas a modo exploración.') }}
+            {{ info_tip('tr-rec', 'Activa la combinación de referencia del estudio histórico mecánico (Value Investing ≥ 85, Compounders ≥ 80 y Small Caps ≥ 80 con veto automático DEEP E2 y bandas Macro). En el motor FAST en vivo se aplican las puertas de producción configuradas (90/80 en Value y 85/75 en Compounders y Small Caps). Si pulsas un Umbral o Escalón uniforme, pasas a modo exploración.') }}
           </div>
           <div class="d-flex align-items-center gap-2">
             <span class="tr-ctrl-label">Umbral {{ info_tip('tr-th', 'Puntuación mínima FAST para todas las estrategias. Al pulsar un umbral pasas de la política aprobada mixta a ese umbral uniforme.') }}</span>
@@ -377,105 +377,113 @@
       <div class="card-body">
         <div id="strat-detail-meta" class="hm-callout mb-4 small"></div>
 
-        <!-- Section 1: Escalones + Fixed-horizon control side by side -->
+        <!-- Section 1: Escalones (compact 8-column table without horizontal scroll) -->
         <h4 class="hm-subhead">1. Aporte de cada escalón (FAST → Veto DEEP → DEEP completo)</h4>
         <p class="small text-secondary mb-3" id="strat-esc-narrative"></p>
         <div class="table-responsive mb-4">
-          <table class="table table-sm table-vcenter" id="tbl-escalones">
+          <table class="table table-sm table-vcenter small" id="tbl-escalones">
             <thead>
               <tr>
                 <th>Escalón</th>
                 <th class="text-end">A1 CAGR</th>
                 <th class="text-end">A2 CAGR</th>
-                <th class="text-end">α SPY (A1)</th>
+                <th class="text-end">α SPY</th>
                 <th class="text-end">Caída máx.</th>
                 <th class="text-end">Sharpe</th>
-                <th class="text-end">Liq. media</th>
-                <th class="text-end">Ops</th>
-                <th class="text-end">PME SPY</th>
-                <th class="text-end">PME sin Top-3</th>
-                <th class="text-end">Vetos DEEP</th>
+                <th class="text-end">Liq. / Ops</th>
+                <th class="text-end">PME (sin T3)</th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
 
-        <!-- Section 2: Exit rules visual comparison chart + full-width clean table -->
+        <!-- Section 2: Exit rules visual comparison chart + collapsible full matrix (Option A) -->
         <h4 class="hm-subhead">2. Reglas de salida y doble llave (<code>vProf</code> + SMA semanal)</h4>
         <p class="small text-secondary mb-3" id="strat-exit-narrative"></p>
         <div class="p-3 rounded border mb-3" style="background:var(--hm-surface-subtle);">
           <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-1">
             <span class="small fw-semibold">Comparativa visual · A1 CAGR por regla de salida</span>
-            <span class="text-secondary" style="font-size:0.74rem;">Verde = regla aprobada en producción · línea discontinua = S&amp;P 500</span>
+            <span class="text-secondary" style="font-size:0.74rem;">Verde = regla aprobada en estudio · línea discontinua = S&amp;P 500</span>
           </div>
-          <div id="chart-exit-matrix" style="height: 190px;"></div>
+          <div id="chart-exit-matrix" style="height: 215px;"></div>
         </div>
-        <div class="table-responsive mb-4">
-          <table class="table table-sm table-vcenter mb-0" id="tbl-exit-matrix">
-            <thead>
-              <tr>
-                <th>Regla de entrada y salida</th>
-                <th class="text-end">A1 CAGR</th>
-                <th class="text-end">α SPY</th>
-                <th class="text-end">A2 CAGR</th>
-                <th class="text-end">Caída máx.</th>
-                <th class="text-end">Sharpe</th>
-                <th class="text-end">Ops</th>
-                <th class="text-end">PME (sin T3)</th>
-                <th class="text-end">Acierto 36m</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-
-        <!-- Section 3 & 4: Survivorship stress + Fixed horizon check + Best/Worst trades -->
-        <div class="row g-4">
-          <div class="col-lg-6">
-            <h4 class="hm-subhead" id="hdr-surv">3. Estrés de empresas desaparecidas</h4>
-            <div class="small text-secondary mb-2" id="surv-summary"></div>
-            <div class="table-responsive mb-3">
-              <table class="table table-sm table-vcenter mb-0" id="tbl-surv">
+        <details class="q-detail mb-3">
+          <summary><span>Ver tabla detallada de reglas de salida</span></summary>
+          <div class="detail-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm table-vcenter mb-0 small" id="tbl-exit-matrix">
                 <thead>
                   <tr>
-                    <th>Hipótesis en desaparecidas</th>
+                    <th>Regla de entrada y salida</th>
                     <th class="text-end">A1 CAGR</th>
+                    <th class="text-end">α SPY</th>
                     <th class="text-end">A2 CAGR</th>
                     <th class="text-end">Caída máx.</th>
-                    <th class="text-end">Ent.</th>
+                    <th class="text-end">Sharpe</th>
+                    <th class="text-end">Ops</th>
+                    <th class="text-end">PME (sin T3)</th>
+                    <th class="text-end">Acierto 36m</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
               </table>
             </div>
+          </div>
+        </details>
 
-            <div class="mt-3 pt-2 border-top">
-              <div class="small fw-semibold mb-1">Control sin regla de salida (mantener 1, 3 y 5 años)</div>
-              <div class="table-responsive">
-                <table class="table table-sm table-vcenter mb-0 small" id="tbl-fixed-horizons">
-                  <thead>
-                    <tr>
-                      <th>Horizonte</th>
-                      <th class="text-end">Ops</th>
-                      <th class="text-end">Ret. medio</th>
-                      <th class="text-end">Mediana</th>
-                      <th class="text-end">Acierto SPY</th>
-                      <th class="text-end">PME SPY</th>
-                    </tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
+        <!-- Section 3 & 4: Collapsible Survivorship stress + Fixed horizon + Best/Worst trades (Option A) -->
+        <details class="q-detail mb-3">
+          <summary><span id="hdr-surv">3. Estrés de empresas desaparecidas y control sin regla de salida</span></summary>
+          <div class="detail-body">
+            <div class="row g-4">
+              <div class="col-lg-6">
+                <div class="small text-secondary mb-2" id="surv-summary"></div>
+                <div class="table-responsive">
+                  <table class="table table-sm table-vcenter mb-0 small" id="tbl-surv">
+                    <thead>
+                      <tr>
+                        <th>Hipótesis en desaparecidas</th>
+                        <th class="text-end">A1 CAGR</th>
+                        <th class="text-end">A2 CAGR</th>
+                        <th class="text-end">Caída máx.</th>
+                        <th class="text-end">Ent.</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="small fw-semibold mb-2">Control sin regla de salida (mantener 1, 3 y 5 años)</div>
+                <div class="table-responsive">
+                  <table class="table table-sm table-vcenter mb-0 small" id="tbl-fixed-horizons">
+                    <thead>
+                      <tr>
+                        <th>Horizonte</th>
+                        <th class="text-end">Ops</th>
+                        <th class="text-end">Medio</th>
+                        <th class="text-end">Mediana</th>
+                        <th class="text-end">&gt; SPY</th>
+                        <th class="text-end">PME</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
-          <div class="col-lg-6">
-            <h4 class="hm-subhead" id="hdr-trades">4. Mejores y peores operaciones</h4>
+        </details>
+
+        <details class="q-detail mb-0">
+          <summary><span id="hdr-trades">4. Mejores y peores operaciones del estudio</span></summary>
+          <div class="detail-body">
             <p class="small text-secondary mb-2">Muestra real de entradas históricas del escalón seleccionado (incluye posiciones abiertas al cierre del estudio).</p>
             <div class="row g-3">
               <div class="col-md-6">
                 <div class="table-responsive">
-                  <table class="table table-sm table-vcenter" id="tbl-top-trades">
+                  <table class="table table-sm table-vcenter small mb-0" id="tbl-top-trades">
                     <thead><tr><th>Top ganadoras</th><th>Entrada</th><th class="text-end">Retorno</th></tr></thead>
                     <tbody></tbody>
                   </table>
@@ -483,7 +491,7 @@
               </div>
               <div class="col-md-6">
                 <div class="table-responsive">
-                  <table class="table table-sm table-vcenter" id="tbl-worst-trades">
+                  <table class="table table-sm table-vcenter small mb-0" id="tbl-worst-trades">
                     <thead><tr><th>Peores operaciones</th><th>Entrada</th><th class="text-end">Retorno</th></tr></thead>
                     <tbody></tbody>
                   </table>
@@ -491,7 +499,7 @@
               </div>
             </div>
           </div>
-        </div>
+        </details>
       </div>
     </div>
 
@@ -545,11 +553,11 @@
               <li class="mb-2"><strong>Tamaño histórico deflactado:</strong> los límites de capitalización se ajustan hacia atrás al nivel del <code>SPY</code> en cada fecha para no mezclar micro caps actuales con medianas de 2012.</li>
               <li class="mb-0"><strong>Valoración entre rentables (<code>vProf</code>):</strong> el percentil de precio que activa la llave de sobreextensión compara solo empresas con beneficio operativo positivo.</li>
             </ul>
-            <h4 class="subheader mb-2">Reglas operativas aprobadas</h4>
+            <h4 class="subheader mb-2">Reglas operativas del estudio</h4>
             <div class="table-responsive">
-              <table class="table table-sm table-bordered mb-0">
+              <table class="table table-sm table-bordered mb-0" style="table-layout:auto;">
                 <thead>
-                  <tr><th>Estrategia</th><th>Umbral FAST</th><th>Veto DEEP</th><th>Salida</th></tr>
+                  <tr><th>Estrategia</th><th>FAST</th><th>Veto DEEP</th><th>Salida</th></tr>
                 </thead>
                 <tbody>
                   {% for sk in ('value-investing', 'mid-large', 'small') %}
@@ -557,12 +565,12 @@
                     {% if s %}
                       {% set ep = s.exit_policy or {} %}
                       <tr>
-                        <td class="fw-semibold">{{ (s.meta or {}).get('label', sk) }}<br/><span class="text-secondary">v{{ s.strategy_version }} · DEEP {{ s.deep_version }}</span></td>
-                        <td class="num">≥ {{ ep.get('threshold', '—') }}</td>
-                        <td>{% if ep.get('entry_veto_any_red') %}0 rojas en 3 letales{% else %}&lt; 2 rojas críticas{% endif %}</td>
-                        <td>
+                        <td class="fw-semibold">{{ (s.meta or {}).get('label', sk) }}<br/><span class="text-secondary" style="font-size:0.72rem;">v{{ s.strategy_version }} · DEEP {{ s.deep_version }}</span></td>
+                        <td class="num text-nowrap">≥ {{ ep.get('threshold', '—') }}</td>
+                        <td>{% if ep.get('entry_veto_any_red') %}0 letales{% else %}&lt; 2 críticas{% endif %}</td>
+                        <td style="white-space:normal;">
                           {% if ep.get('exit_mode') == 'fast_combined' %}<code>combined &lt; 75</code>
-                          {% elif ep.get('exit_mode') == 'fast_quality' %}Calidad/mandato + <code>vProf &lt; {{ ep.get('val_expensive_below', 0)|num(0) }}</code> + SMA {{ ep.get('sma_weeks', 40) }}s
+                          {% elif ep.get('exit_mode') == 'fast_quality' %}Calidad + <code>vProf &lt; {{ ep.get('val_expensive_below', 0)|num(0) }}</code> + SMA {{ ep.get('sma_weeks', 40) }}s
                           {% else %}{{ ep.get('exit_mode') }}{% endif %}
                         </td>
                       </tr>
@@ -822,13 +830,11 @@
             <th>Corte</th>
             <th>Empresa</th>
             <th>Estrategia</th>
-            <th class="text-end">Puntuación</th>
-            <th>Estado DEEP</th>
-            <th class="text-end">Rent. est. DEEP</th>
-            <th class="text-end">Precio corte</th>
-            <th class="text-end">Último precio</th>
+            <th class="text-end">FAST</th>
+            <th>DEEP</th>
+            <th class="text-end">Est. DEEP</th>
+            <th class="text-end">Precio (corte → hoy)</th>
             <th class="text-end">Retorno</th>
-            <th class="text-end">SPY</th>
             <th class="text-end">vs SPY</th>
           </tr>
         </thead>
@@ -843,15 +849,15 @@
               data-excess="{{ it.excess_spy_pct if it.excess_spy_pct is not none else '' }}">
             <td class="text-nowrap num">{{ it.cutoff }}</td>
             <td>
-              <a href="/company/{{ it.ticker }}" class="fw-bold text-decoration-none">{{ it.ticker }}</a>
+              <a href="/company/{{ it.ticker }}?from=track-record" class="fw-bold text-decoration-none">{{ it.ticker }}</a>
               {% if it.is_control %}<span class="fed-pill fed-pill-none ms-1">control</span>{% endif %}
-              <div class="text-secondary small text-truncate" style="max-width: 190px;" title="{{ it.name }}">{{ it.name }}</div>
+              <div class="text-secondary text-truncate" style="max-width: 150px;font-size:0.72rem;" title="{{ it.name }}">{{ it.name }}</div>
             </td>
-            <td class="small">{{ it.strategy_label }} <span class="text-secondary">v{{ it.strategy_version }}</span></td>
+            <td class="small">{{ it.strategy_label }}</td>
             <td class="text-end fw-semibold num">{{ it.combined|num(1) }}</td>
             <td>
               {% if it.analysis_id and it.analysis_stage == 'done' %}
-                <a href="/deep/{{ it.analysis_id }}" class="fed-pill fed-pill-green text-decoration-none">DEEP #{{ it.analysis_id }}</a>
+                <a href="/deep/{{ it.analysis_id }}" class="fed-pill fed-pill-green text-decoration-none">#{{ it.analysis_id }}</a>
               {% elif it.analysis_id %}
                 <span class="fed-pill fed-pill-amber">{{ it.analysis_stage|term_es }}</span>
               {% else %}
@@ -859,18 +865,19 @@
               {% endif %}
             </td>
             <td class="text-end num">{{ it.weighted_return|pct(1) }}</td>
-            <td class="text-end num">{{ it.entry_price|usd(2) }}</td>
-            <td class="text-end num">
-              {{ it.current_price|usd(2) }}
-              {% if it.price_date %}<div class="text-secondary" style="font-size: 0.7rem;">{{ it.price_date }}</div>{% endif %}
+            <td class="text-end num text-nowrap">
+              <div>{{ it.entry_price|usd(2) }} → <strong>{{ it.current_price|usd(2) }}</strong></div>
+              {% if it.price_date %}<div class="text-secondary" style="font-size: 0.68rem;">{{ it.price_date }}</div>{% endif %}
             </td>
-            <td class="text-end num {% if it.return_pct is not none %}{% if it.return_pct >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">{{ it.return_pct|pct(1, true) }}</td>
-            <td class="text-end num text-secondary">{{ it.spy_return_pct|pct(1, true) }}</td>
-            <td class="text-end num fw-semibold {% if it.excess_spy_pct is not none %}{% if it.excess_spy_pct >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">{{ it.excess_spy_pct|pct(1, true) }}</td>
+            <td class="text-end num text-nowrap {% if it.return_pct is not none %}{% if it.return_pct >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">
+              <div>{{ it.return_pct|pct(1, true) }}</div>
+              <div class="text-secondary" style="font-size:0.68rem;">SPY {{ it.spy_return_pct|pct(1, true) }}</div>
+            </td>
+            <td class="text-end num fw-semibold text-nowrap {% if it.excess_spy_pct is not none %}{% if it.excess_spy_pct >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">{{ it.excess_spy_pct|pct(1, true) }}</td>
           </tr>
           {% else %}
           <tr class="fwd-empty-row">
-            <td colspan="11" class="text-center text-secondary py-4">Sin selecciones registradas para este filtro.</td>
+            <td colspan="9" class="text-center text-secondary py-4">Sin selecciones registradas para este filtro.</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -1407,7 +1414,7 @@
       },
       "mid-large": {
         esc: "En Compounders (umbral aprobado ≥ 80), ampliar el corte de 85 a 80 reduce la liquidez ociosa del 44 % al 5 % y eleva drásticamente el CAGR compuesto sin degradar la calidad media de la cartera.",
-        exit: "Mantener ganadoras mientras conserven calidad y mandato (S2), y vigilar sobreextensión solo cuando vProf < 35 combinado con pérdida de la media de 50 semanas, evita vender demasiado pronto a las mejores compuestas."
+        exit: "En el estudio histórico, mantener las ganadoras mientras conserven calidad y mandato (S2), y vigilar sobreextensión solo cuando vProf < 35 combinado con pérdida de la media de 50 semanas, evita cerrar antes de tiempo las mejores compuestas."
       },
       "small": {
         esc: "En Small & Micro Caps (umbral aprobado ≥ 80), el veto estricto de entrada (0 rojas en las 3 alertas letales) aporta un salto directo en rentabilidad anual (+1,4/+1,5 pp en A1/A2) al filtrar balances frágiles antes de entrar.",
@@ -1440,11 +1447,8 @@
           "<td class='text-end num " + cls + "'>" + fmtPct(aSpy, 1, true) + "</td>" +
           "<td class='text-end num'>" + fmtPct(a1.max_drawdown) + "</td>" +
           "<td class='text-end num'>" + fmtNum(a1.sharpe, 2) + "</td>" +
-          "<td class='text-end num'>" + fmtPct(ops.avg_cash_pct, 0) + "</td>" +
-          "<td class='text-end num'>" + (pme.n_trades != null ? pme.n_trades : "—") + "</td>" +
-          "<td class='text-end num'>" + fmtNum(pSpy, 2) + "</td>" +
-          "<td class='text-end num'>" + fmtNum(pNo3, 2) + "</td>" +
-          "<td class='text-end num'>" + (ops.deep_entry_rejected != null ? ops.deep_entry_rejected : 0) + "</td>" +
+          "<td class='text-end num'>" + fmtPct(ops.avg_cash_pct, 0) + " · " + (pme.n_trades != null ? pme.n_trades : "—") + "</td>" +
+          "<td class='text-end num'>" + fmtNum(pSpy, 2) + " <span class='text-secondary'>(" + fmtNum(pNo3, 2) + ")</span></td>" +
         "</tr>";
       }).join("");
     }
@@ -1494,9 +1498,9 @@
               return "<strong>" + escHtml(r.label) + "</strong><br/>A1 CAGR: <strong>" + fmtPct(r.a1_cagr) + "</strong> (α SPY " + fmtPct(r.a1_alpha_spy, 1, true) + ")<br/>Caída máx.: " + fmtPct(r.a1_max_dd) + " · Sharpe " + fmtNum(r.a1_sharpe, 2);
             }
           },
-          grid: { left: 12, right: 48, top: 26, bottom: 24, containLabel: true },
+          grid: { left: 12, right: 48, top: 34, bottom: 24, containLabel: true },
           xAxis: { type: "value", axisLabel: { color: col.text, fontSize: 11, formatter: "{value}%" }, splitLine: { lineStyle: { color: col.grid } } },
-          yAxis: { type: "category", inverse: true, data: emRows.map(function(r) { return shortLbl(r.label); }), axisLabel: { color: col.text, fontSize: 11, width: 280, overflow: "truncate" } },
+          yAxis: { type: "category", inverse: true, data: emRows.map(function(r) { return shortLbl(r.label); }), axisLabel: { color: col.text, fontSize: 11, width: 260, overflow: "truncate" } },
           series: [{
             type: "bar", barWidth: 16,
             data: emRows.map(function(r) {
@@ -1510,7 +1514,7 @@
             markLine: spyCagrPct ? {
               symbol: "none", silent: true,
               lineStyle: { color: col.honey, type: "dashed", width: 1.5 },
-              label: { formatter: "SPY " + String(spyCagrPct).replace(".", ",") + " %", color: col.honey, fontSize: 11, fontWeight: 600, position: "end", distance: 4 },
+              label: { formatter: "SPY " + String(spyCagrPct).replace(".", ",") + " %", color: col.honey, fontSize: 11, fontWeight: 600, position: "start", distance: 6 },
               data: [{ xAxis: spyCagrPct }]
             } : undefined
           }]

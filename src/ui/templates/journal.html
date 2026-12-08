@@ -2,8 +2,12 @@
 
 {% block content %}
 {% set ce = view.closed_eval %}
+{% set j_qs = [] %}
+{% if view.ticker_filter %}{% set _ = j_qs.append('ticker=' ~ view.ticker_filter) %}{% endif %}
+{% if view.strategy_filter %}{% set _ = j_qs.append('strategy=' ~ view.strategy_filter) %}{% endif %}
+{% set journal_return_to = '/journal' ~ (('?' ~ (j_qs|join('&'))) if j_qs else '') %}
 
-<!-- Top Filters + Quick Note -->
+<!-- Top Filters -->
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <form method="get" action="/journal" class="d-flex flex-wrap align-items-center gap-2">
     <input type="text" name="ticker" value="{{ view.ticker_filter }}" list="journal-tickers"
@@ -27,7 +31,7 @@
   </div>
 </div>
 
-<!-- 1. Deterministic Lessons Summary (By Exit Reason & By Strategy) -->
+<!-- 1. Deterministic Lessons Summary (condensed to 4 columns each so no horizontal scroll) -->
 <div class="row row-cards mb-3">
   <div class="col-lg-6">
     <div class="card h-100">
@@ -39,21 +43,19 @@
             <tr>
               <th>Motivo</th>
               <th class="text-end">Salidas</th>
-              <th class="text-end">Acierto</th>
               <th class="text-end">Rent. EUR</th>
-              <th class="text-end">Post-venta (vs SPY)</th>
+              <th class="text-end">Post-venta vs SPY</th>
             </tr>
           </thead>
           <tbody>
             {% for r in ce.by_reason %}
             <tr>
               <td><strong>{{ r.label }}</strong></td>
-              <td class="text-end num">{{ r.count }}</td>
-              <td class="text-end num">{{ r.win_rate|pct(0) }}</td>
-              <td class="text-end num {% if r.avg_return_eur is not none and r.avg_return_eur >= 0 %}text-success{% elif r.avg_return_eur is not none %}text-danger{% endif %}">
+              <td class="text-end num text-nowrap">{{ r.count }} <span class="text-secondary">({{ r.win_rate|pct(0) }})</span></td>
+              <td class="text-end num text-nowrap {% if r.avg_return_eur is not none and r.avg_return_eur >= 0 %}text-success{% elif r.avg_return_eur is not none %}text-danger{% endif %}">
                 {{ r.avg_return_eur|pct(1, true) }}
               </td>
-              <td class="text-end num">
+              <td class="text-end num text-nowrap">
                 {{ r.avg_post_now|pct(1, true) }}
                 <span class="text-secondary">({{ r.avg_excess_now|pct(1, true) }})</span>
               </td>
@@ -80,21 +82,17 @@
             <tr>
               <th>Estrategia</th>
               <th class="text-end">Salidas</th>
-              <th class="text-end">Acierto</th>
               <th class="text-end">Rent. EUR</th>
-              <th class="text-end">P&amp;L EUR</th>
-              <th class="text-end">Acert. / Prem.</th>
+              <th class="text-end">Resultado</th>
             </tr>
           </thead>
           <tbody>
             {% for r in ce.by_strategy %}
             <tr>
               <td><strong>{{ r.label }}</strong></td>
-              <td class="text-end num">{{ r.count }}</td>
-              <td class="text-end num">{{ r.win_rate|pct(0) }}</td>
-              <td class="text-end num">{{ r.avg_return_eur|pct(1, true) }}</td>
-              <td class="text-end num">{{ r.total_pl_eur|eur(0, true) }}</td>
-              <td class="text-end num">{{ r.timely_count }} / {{ r.early_count }}</td>
+              <td class="text-end num text-nowrap">{{ r.count }} <span class="text-secondary">({{ r.win_rate|pct(0) }})</span></td>
+              <td class="text-end num text-nowrap">{{ r.avg_return_eur|pct(1, true) }}</td>
+              <td class="text-end num text-nowrap">{{ r.total_pl_eur|eur(0, true) }}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -109,62 +107,47 @@
   </div>
 </div>
 
-<!-- 2. Closed Positions & Post-Sale Evaluation (6m / 12m / Today vs S&P 500) -->
+<!-- 2. Closed Positions & Post-Sale Evaluation (condensed 5-column layout without scroll) -->
 <div class="card mb-3">
   <div class="card-header d-flex align-items-center justify-content-between">
-    <h3 class="card-title m-0">Evaluación de posiciones cerradas y seguimiento post-venta ({{ ce.positions|length }})</h3>
-    <span class="text-secondary small">Evolución tras salir frente al S&amp;P 500 (6 m / 12 m / hoy)</span>
+    <h3 class="card-title m-0">Evaluación de posiciones cerradas ({{ ce.positions|length }})</h3>
+    <span class="text-secondary small">Evolución tras salir frente al S&amp;P 500</span>
   </div>
   {% if ce.positions %}
   <div class="table-responsive">
-    <table class="table table-vcenter card-table table-sm small">
+    <table class="table table-vcenter card-table table-sm small hm-tight">
       <thead>
         <tr>
           <th>Empresa</th>
           <th>Periodo y motivo</th>
-          <th class="text-end">Realizada EUR / USD</th>
-          <th class="text-end">+6 meses (vs SPY)</th>
-          <th class="text-end">+12 meses (vs SPY)</th>
-          <th class="text-end">Desde salida hoy (vs SPY)</th>
-          <th>Lectura objetiva</th>
+          <th class="text-end">Realizada</th>
+          <th class="text-end">Post-venta (vs SPY)</th>
+          <th>Lectura</th>
         </tr>
       </thead>
       <tbody>
         {% for cp in ce.positions %}
         <tr>
           <td>
-            <a href="/company/{{ cp.ticker }}?strategy={{ cp.strategy_id }}&tab=diario" class="fw-bold text-decoration-none">{{ cp.ticker }}</a>
-            <div class="text-secondary" style="font-size: 0.74rem;">{{ cp.strategy_label }}</div>
+            <a href="/company/{{ cp.ticker }}?strategy={{ cp.strategy_id }}&tab=diario&from=journal" class="fw-bold text-decoration-none">{{ cp.ticker }}</a>
+            <div class="text-secondary" style="font-size: 0.72rem;">{{ cp.strategy_label }}</div>
           </td>
           <td>
-            <div class="num">{{ cp.opened_at }} → {{ cp.closed_at }} <span class="text-secondary">({{ cp.holding_days }} d)</span></div>
+            <div class="num text-nowrap">{{ cp.opened_at }} → {{ cp.closed_at }} <span class="text-secondary">({{ cp.holding_days }} d)</span></div>
             <div><span class="badge bg-secondary-lt text-body">{{ cp.exit_reason_label }}</span></div>
           </td>
-          <td class="text-end num">
+          <td class="text-end num text-nowrap">
             <div class="fw-semibold {% if cp.return_eur is not none and cp.return_eur >= 0 %}text-success{% else %}text-danger{% endif %}">
               {{ cp.return_eur|pct(1, true) }} EUR ({{ cp.total_pl_eur|eur(0, true) }})
             </div>
             <div class="text-secondary">{{ cp.return_usd|pct(1, true) }} USD</div>
           </td>
-          <td class="text-end num">
-            {% if cp.post_6m.ready %}
-              <div>{{ cp.post_6m.stock_return|pct(1, true) }}</div>
-              <div class="text-secondary">vs SPY {{ cp.post_6m.excess_vs_spy|pct(1, true) }}</div>
-            {% else %}
-              <span class="text-secondary">Faltan {{ cp.post_6m.days_remaining }} d</span>
-            {% endif %}
-          </td>
-          <td class="text-end num">
-            {% if cp.post_12m.ready %}
-              <div>{{ cp.post_12m.stock_return|pct(1, true) }}</div>
-              <div class="text-secondary">vs SPY {{ cp.post_12m.excess_vs_spy|pct(1, true) }}</div>
-            {% else %}
-              <span class="text-secondary">Faltan {{ cp.post_12m.days_remaining }} d</span>
-            {% endif %}
-          </td>
-          <td class="text-end num">
-            <div><strong>{{ cp.post_now.stock_return|pct(1, true) }}</strong></div>
-            <div class="text-secondary">SPY {{ cp.post_now.spy_return|pct(1, true) }} · exc. {{ cp.post_now.excess_vs_spy|pct(1, true) }}</div>
+          <td class="text-end num text-nowrap">
+            <div><strong>{{ cp.post_now.stock_return|pct(1, true) }}</strong> <span class="text-secondary">(vs SPY {{ cp.post_now.excess_vs_spy|pct(1, true) }})</span></div>
+            <div class="text-secondary" style="font-size:0.72rem;">
+              6m: {% if cp.post_6m.ready %}{{ cp.post_6m.stock_return|pct(1, true) }}{% else %}en {{ cp.post_6m.days_remaining }} d{% endif %}
+              · 12m: {% if cp.post_12m.ready %}{{ cp.post_12m.stock_return|pct(1, true) }}{% else %}en {{ cp.post_12m.days_remaining }} d{% endif %}
+            </div>
           </td>
           <td><span class="fed-pill fed-pill-{{ cp.outcome.color }}">{{ cp.outcome.label }}</span></td>
         </tr>
@@ -174,19 +157,19 @@
   </div>
   {% else %}
   <div class="card-body small text-secondary">
-    No hay posiciones cerradas todavía. Cuando vendas completamente una posición, aquí se medirá qué ocurrió 6 y 12 meses después frente al S&amp;P 500.
+    No hay posiciones cerradas todavía. Cuando cierres completamente una posición, aquí se medirá qué ocurrió 6 y 12 meses después frente al S&amp;P 500.
   </div>
   {% endif %}
 </div>
 
-<!-- 3. Personal Dated Notes (kept; frozen entry snapshots card removed per user request) -->
+<!-- 3. Personal Dated Notes (preserves active filters on submit/archive) -->
 <div class="row row-cards align-items-start">
   <div class="col-lg-5">
     <div class="card">
       <div class="card-header"><h3 class="card-title m-0">Añadir nota personal</h3></div>
       <div class="card-body">
         <form method="post" action="/journal/note" class="row g-2">
-          <input type="hidden" name="return_to" value="/journal" />
+          <input type="hidden" name="return_to" value="{{ journal_return_to }}" />
           <div class="col-4">
             <label class="form-label small mb-1">Ticker</label>
             <input type="text" name="ticker" value="{{ view.ticker_filter }}" list="journal-tickers"
@@ -224,13 +207,13 @@
         <div class="list-group-item py-2">
           <div class="d-flex justify-content-between align-items-center mb-1">
             <div>
-              <a href="/company/{{ n.ticker }}?tab=diario" class="fw-bold text-decoration-none">{{ n.ticker }}</a>
+              <a href="/company/{{ n.ticker }}?tab=diario&from=journal" class="fw-bold text-decoration-none">{{ n.ticker }}</a>
               <span class="fed-pill fed-pill-none ms-1" style="font-size:0.68rem;">{{ n.tag_label }}</span>
             </div>
             <div class="d-flex align-items-center gap-2">
               <span class="num text-secondary">{{ n.note_date }}</span>
               <form method="post" action="/journal/note/{{ n.id }}/archive" class="d-inline">
-                <input type="hidden" name="return_to" value="/journal" />
+                <input type="hidden" name="return_to" value="{{ journal_return_to }}" />
                 <button type="submit" class="btn btn-sm py-0 px-1 btn-ghost-secondary">Archivar</button>
               </form>
             </div>

@@ -272,17 +272,25 @@ def test_phase5_alert_level1_caution_price_alert_pending_review_and_target_weigh
         {"lower_bound": round(price * 0.88, 2), "upper_bound": round(price * 0.92, 2), "strength": "STRONG"},
     ]
 
-    # 1a. Level 1 amber alert (intact thesis, like DECK): when Tramo 1 (25%) is NOT yet filled (12.5% held), allows completing Tramo 1
+    # 1a. Level 1 amber alert (intact thesis, like DECK): once any initial entry exists (12.5% held) and price
+    # has NOT reached the next support zone (0.88-0.92 * price), waits for pullback instead of advertising ENTER_PARTIAL
     ctx_l1 = _deep_ctx(price=price, base_low=price * 1.3, weighted=price * 1.4, thesis_state="intacta", alert_level=1, alert_label="Signos de debilidad")
     ctx_l1["review"]["alert_cause"] = "tesis"
     p_l1_part = planner.build_position_plan(ctx_l1, prof, _macro(), portfolio_weight=0.015, target_position_weight=0.12, cfg=cfg)
-    assert p_l1_part["plan_status"] == "ENTER_PARTIAL"
+    assert p_l1_part["plan_status"] == "WAIT_FOR_PULLBACK"
     assert p_l1_part["allow_average_down"] is True
     assert p_l1_part["stressed_regime"] is True
     assert p_l1_part["current_position_pct"] == pytest.approx(0.125)
     assert p_l1_part["remaining_capacity_pct"] == pytest.approx(0.875)
-    assert p_l1_part["tranches"][0]["status"] == "AVAILABLE"
-    assert p_l1_part["tranches"][0]["allocation_pct_of_target"] == pytest.approx(0.125)  # completes 25% first tranche
+    assert p_l1_part["tranches"][0]["status"] == "FILLED"
+
+    # 1a-hit. When position is already open AND price hits the recommended support zone -> ENTER_PARTIAL
+    prof_hit = dict(prof)
+    prof_hit["nearest_support_zones"] = [
+        {"lower_bound": round(price * 0.99, 2), "upper_bound": round(price * 1.01, 2), "strength": "STRONG"},
+    ]
+    p_l1_hit = planner.build_position_plan(ctx_l1, prof_hit, _macro(), portfolio_weight=0.015, target_position_weight=0.12, cfg=cfg)
+    assert p_l1_hit["plan_status"] == "ENTER_PARTIAL"
 
     # 1b. When Tramo 1 is already covered (50% held >= 25% * 0.80), marks Tramo 1 FILLED and waits for pullback to support
     p_l1 = planner.build_position_plan(ctx_l1, prof, _macro(), portfolio_weight=0.06, target_position_weight=0.12, cfg=cfg)

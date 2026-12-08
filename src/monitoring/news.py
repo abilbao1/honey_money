@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 import hashlib
+import html
 import json
 import logging
 import os
@@ -374,8 +375,8 @@ def grouped_recent_news(
                 "id": r["id"],
                 "published_at": r["published_at"],
                 "source": r["source"],
-                "headline": r["headline"],
-                "summary": r["summary"],
+                "headline": html.unescape(str(r["headline"] or "")),
+                "summary": html.unescape(str(r["summary"] or "")),
                 "url": r["url"],
             })
 

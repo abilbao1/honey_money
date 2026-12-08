@@ -407,6 +407,7 @@ def record_trade(
     target_weight: Optional[float] = None,
     require_exit_reason: bool = False,
     online: bool = False,
+    cash_source: str = "new_money",
 ) -> Dict[str, Any]:
     """Records a BUY or SELL trade for a US stock (creating/closing its single-strategy position cleanly).
     On BUY, automatically freezes a snapshot of the active DEEP thesis into `journal_trade_snapshot`.
@@ -501,10 +502,28 @@ def record_trade(
                 f"Intentas vender {qty:g} acciones de {comp['ticker']}, pero a fecha {tdate} solo constan {held:g}."
             )
 
+    cash_delta_eur = 0.0
+    new_cash_eur: Optional[float] = None
+    if str(cash_source or "").strip().lower() == "liquidity":
+        import json
+        from src import user_settings
+
+        row_cash = conn.execute("SELECT value FROM user_setting WHERE key='cash_eur'").fetchone()
+        cur_cash = float(json.loads(row_cash["value"])) if row_cash and row_cash["value"] else float(user_settings.value("cash_eur") or 0.0)
+        gross_usd = qty * px
+        if ttype == "BUY":
+            delta_eur = (gross_usd + comm) / fx if fx > 0 else 0.0
+            new_cash_eur = round(max(0.0, cur_cash - delta_eur), 2)
+        else:
+            delta_eur = max(0.0, gross_usd - comm) / fx if fx > 0 else 0.0
+            new_cash_eur = round(cur_cash + delta_eur, 2)
+        cash_delta_eur = round(new_cash_eur - cur_cash, 2)
+        user_settings.save(conn, {"cash_eur": new_cash_eur})
+
     cur = conn.execute(
         "INSERT INTO portfolio_trade (position_id, cik, ticker, trade_type, trade_date, shares, price_usd, "
-        "fx_eurusd, commission_usd, notes, exit_reason, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-        (pos_id, comp["cik"], comp["ticker"], ttype, tdate, qty, px, fx, comm, notes.strip(), clean_exit, now),
+        "fx_eurusd, commission_usd, notes, exit_reason, cash_delta_eur, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (pos_id, comp["cik"], comp["ticker"], ttype, tdate, qty, px, fx, comm, notes.strip(), clean_exit, cash_delta_eur, now),
     )
     trade_id = int(cur.lastrowid)
 
@@ -535,12 +554,15 @@ def record_trade(
         "trade": trade_dict,
         "position": pos_dict,
         "snapshot": snapshot,
+        "cash_delta_eur": cash_delta_eur,
+        "new_cash_eur": new_cash_eur,
     }
 
 
 def void_trade(conn: sqlite3.Connection, trade_id: int) -> Dict[str, Any]:
-    """Logically voids a trade (no physical delete) and reconciles open/closed position status."""
-    from src import state as st
+    """Logically voids a trade (no physical delete), reconciles position status and restores liquidity if applied."""
+    import json
+    from src import state as st, user_settings
 
     row = conn.execute("SELECT * FROM portfolio_trade WHERE id=?", (trade_id,)).fetchone()
     if not row:
@@ -548,6 +570,15 @@ def void_trade(conn: sqlite3.Connection, trade_id: int) -> Dict[str, Any]:
     if row["voided_at"]:
         raise ValueError(f"La operación {trade_id} ya estaba anulada.")
     conn.execute("UPDATE portfolio_trade SET voided_at=? WHERE id=?", (_now(), trade_id))
+
+    cash_delta = float(row["cash_delta_eur"] or 0.0) if "cash_delta_eur" in row.keys() else 0.0
+    new_cash_eur: Optional[float] = None
+    if abs(cash_delta) > 1e-6:
+        row_cash = conn.execute("SELECT value FROM user_setting WHERE key='cash_eur'").fetchone()
+        cur_cash = float(json.loads(row_cash["value"])) if row_cash and row_cash["value"] else float(user_settings.value("cash_eur") or 0.0)
+        new_cash_eur = round(max(0.0, cur_cash - cash_delta), 2)
+        user_settings.save(conn, {"cash_eur": new_cash_eur})
+
     pos_id = int(row["position_id"])
     rem = position_shares_as_of(conn, pos_id, "9999-12-31")
     active_cnt = conn.execute(
@@ -565,6 +596,8 @@ def void_trade(conn: sqlite3.Connection, trade_id: int) -> Dict[str, Any]:
             (pos_id,),
         )
     pos_out = dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (pos_id,)).fetchone())
+    pos_out["cash_restored_eur"] = round(-cash_delta, 2) if abs(cash_delta) > 1e-6 else 0.0
+    pos_out["new_cash_eur"] = new_cash_eur
     if pos_out["strategy_id"] != "EXTERNAL":
         st.sync_pair_state(conn, pos_out["cik"], pos_out["strategy_id"], commit=False)
     conn.commit()

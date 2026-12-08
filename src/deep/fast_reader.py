@@ -63,7 +63,14 @@ class FastRun:
     """All company results of one FAST run directory."""
 
     def __init__(self, run_dir: str):
-        self.run_dir = Path(run_dir)
+        candidate = Path(run_dir)
+        if not (candidate / "company_scores.json").is_file():
+            from src.db import resolve_path
+
+            resolved = resolve_path(str(run_dir))
+            if (resolved / "company_scores.json").is_file():
+                candidate = resolved
+        self.run_dir = candidate
         path = self.run_dir / "company_scores.json"
         if not path.is_file():
             raise FileNotFoundError(f"{path} not found; run `federales score` first")

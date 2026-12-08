@@ -46,7 +46,7 @@
           <span class="badge" style="background:#2563eb;color:#fff;">Resultados</span>
           <span class="badge" style="background:#166534;color:#fff;">Ex-dividendo</span>
           <span class="badge" style="background:#0f766e;color:#fff;">Pago div.</span>
-          <span class="badge" style="background:#b47818;color:#fff;">Hito DEEP</span>
+          <span class="badge" style="background:#8c5608;color:#fff;">Hito DEEP</span>
           <span class="fed-pill fed-pill-none" style="font-size:0.68rem;">Discontinuo = Estimada</span>
         </div>
       </div>
@@ -107,7 +107,7 @@
         <div class="border rounded p-3 h-100" style="background:var(--hm-surface-subtle);">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <div>
-              <a href="/company/{{ g.ticker }}?tab=novedades" class="fw-bold text-decoration-none">{{ g.ticker }}</a>
+              <a href="/company/{{ g.ticker }}?tab=novedades&from=news" class="fw-bold text-decoration-none">{{ g.ticker }}</a>
               <span class="text-secondary small">{{ g.name }}</span>
               {% if g.has_active_trigger %}
                 <span class="fed-pill fed-pill-red ms-1" style="font-size:0.68rem;">Con aviso activo</span>

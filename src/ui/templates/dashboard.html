@@ -32,8 +32,8 @@
     <form hx-post="/jobs/run" hx-target="#home-update-banner" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="update_full" />
       <input type="hidden" name="inline_banner" value="1" />
-      <button type="submit" class="btn btn-sm btn-outline-secondary" {% if global_busy %}disabled{% endif %} title="Refrescar Macro sin IA, precios y empresas seguidas">
-        {% if global_busy %}Actualizando…{% else %}Refrescar{% endif %}
+      <button type="submit" class="btn btn-sm btn-outline-secondary" {% if global_busy %}disabled{% endif %} title="Actualiza Macro (sin IA), precios y seguimiento de empresas seguidas">
+        {% if global_busy %}Actualizando…{% else %}Actualizar todo{% endif %}
       </button>
     </form>
   </div>
@@ -260,12 +260,9 @@
   <div class="col-lg-8">
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <div>
-          <span class="hm-eyebrow">Resumen patrimonial</span>
-          <h3 class="card-title m-0">Tu Cartera</h3>
-        </div>
+        <h3 class="card-title m-0">Tu Cartera</h3>
         <div class="d-flex flex-wrap gap-2">
-          <a href="/allocate" class="btn btn-sm btn-outline-primary">Dinero nuevo</a>
+          <a href="/portfolio?tab=dinero-nuevo" class="btn btn-sm btn-outline-primary">Dinero nuevo</a>
           <a href="/watchlist" class="btn btn-sm btn-outline-secondary">Watchlist ({{ summary.watchlist_count }})</a>
           <a href="/portfolio" class="btn btn-sm btn-primary">Abrir Cartera →</a>
         </div>
@@ -277,13 +274,13 @@
             <div class="row g-3">
               <div class="col-6">
                 <div class="hm-kpi-label">Capital invertido</div>
-                <div class="hm-kpi-value">{{ pf.total_value_eur|eur(0) }}</div>
+                <div class="hm-kpi-value text-nowrap" style="font-size:1.35rem;">{{ pf.total_value_eur|eur(2) }}</div>
                 <div class="hm-kpi-sub num">{{ pf.total_value_usd|usd(0) }} · {{ pf.open_count }} pos.</div>
               </div>
               <div class="col-6">
                 <div class="hm-kpi-label">Liquidez declarada</div>
-                <div class="hm-kpi-value">{{ pf.cash_eur|eur(0) }}</div>
-                <div class="hm-kpi-sub num">Total: {{ pf.capital_eur|eur(0) }}</div>
+                <div class="hm-kpi-value text-nowrap" style="font-size:1.35rem;">{{ pf.cash_eur|eur(2) }}</div>
+                <div class="hm-kpi-sub num">Total: {{ pf.capital_eur|eur(2) }}</div>
               </div>
               <div class="col-6">
                 <div class="hm-kpi-label">TWR EUR vs S&amp;P 500</div>
@@ -319,10 +316,7 @@
   <div class="col-lg-4">
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <div>
-          <span class="hm-eyebrow">Clima de mercado</span>
-          <h3 class="card-title m-0">Escenario Macro</h3>
-        </div>
+        <h3 class="card-title m-0">Escenario Macro</h3>
         <a href="/macro" class="btn btn-sm btn-outline-secondary">Ver informe →</a>
       </div>
       <div class="card-body d-flex flex-column justify-content-between">
@@ -379,50 +373,13 @@
   </div>
 </div>
 
-<!-- ROW 2: Descubrir (3 strategies) -->
-{% if summary.discover %}
-<div class="mb-4">
-  <div class="d-flex align-items-center justify-content-between mb-2">
-    <div>
-      <span class="hm-eyebrow">Filtro FAST</span>
-      <h3 class="hm-section-title m-0" style="font-size:1.04rem;">Descubrir</h3>
-    </div>
-    <a href="/fast" class="small text-decoration-none">Explorar todas en FAST →</a>
-  </div>
-  <div class="row g-3">
-    {% for d in summary.discover %}
-    <div class="col-12 col-md-4">
-      <a href="/fast?run={{ d.name }}" class="card text-reset text-decoration-none h-100" style="transition:border-color 0.14s ease;">
-        <div class="card-body py-3">
-          <div class="d-flex align-items-center justify-content-between mb-1">
-            <span class="fw-bold">{{ d.label }}</span>
-            {% if d.age_days is not none %}
-              <span class="small {{ 'text-warning fw-semibold' if d.age_days > 45 else 'text-secondary' }}">hace {{ d.age_days }} d</span>
-            {% endif %}
-          </div>
-          <div class="small text-secondary mb-2 num">Corte {{ d.cutoff }} · {{ d.scored }} puntuadas</div>
-          <div class="d-flex flex-wrap gap-2">
-            <span class="fed-pill fed-pill-green">{{ d.auto }} auto (≥ {{ d.auto_threshold|num(0) }})</span>
-            <span class="fed-pill fed-pill-gold">{{ d.manual }} manual ({{ d.manual_threshold|num(0) }}–{{ d.auto_threshold|num(0) }})</span>
-          </div>
-        </div>
-      </a>
-    </div>
-    {% endfor %}
-  </div>
-</div>
-{% endif %}
-
-<!-- ROW 3: Requiere tu atención + Tareas + Próximos 15 días -->
-<div class="row row-cards">
+<!-- ROW 2: Siguientes pasos + Requiere tu atención + Próximos 15 días -->
+<div class="row row-cards mb-4">
   <div class="col-lg-8">
     {% if summary.recommended_tasks %}
     <div class="card mb-4">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <div>
-          <span class="hm-eyebrow">Flujo operativo</span>
-          <h3 class="card-title m-0">Siguientes pasos recomendados</h3>
-        </div>
+        <h3 class="card-title m-0">Siguientes pasos recomendados</h3>
       </div>
       <div class="list-group list-group-flush">
         {% for t in summary.recommended_tasks %}
@@ -440,10 +397,7 @@
 
     <div class="card">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <div>
-          <span class="hm-eyebrow">Bandeja prioritaria</span>
-          <h3 class="card-title m-0">Requiere tu atención</h3>
-        </div>
+        <h3 class="card-title m-0">Requiere tu atención</h3>
         <div class="d-flex align-items-center gap-2">
           {% if summary.needs_review %}
             <span class="fed-pill fed-pill-red">{{ summary.needs_review|length }} revisión</span>
@@ -530,7 +484,7 @@
           </summary>
           <div class="d-flex flex-wrap gap-2 mt-2">
             {% for qc in summary.quiet_companies %}
-              <a href="/company/{{ qc.ticker }}" class="fed-pill fed-pill-none text-decoration-none">
+              <a href="/company/{{ qc.ticker }}?from=dashboard" class="fed-pill fed-pill-none text-decoration-none">
                 {{ qc.ticker }} · {{ 'Cartera' if qc.in_portfolio else 'Watchlist' }}
               </a>
             {% endfor %}
@@ -544,10 +498,7 @@
   <div class="col-lg-4">
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <div>
-          <span class="hm-eyebrow">Agenda cercana</span>
-          <h3 class="card-title m-0">Próximos {{ summary.upcoming_days or 15 }} días</h3>
-        </div>
+        <h3 class="card-title m-0">Próximos {{ summary.upcoming_days or 15 }} días</h3>
         <a href="/news?tab=calendario" class="btn btn-sm btn-outline-secondary">Calendario →</a>
       </div>
       {% if summary.upcoming_15d %}
@@ -576,6 +527,37 @@
     </div>
   </div>
 </div>
+
+<!-- ROW 3: Descubrir (FAST) moved to bottom -->
+{% if summary.discover %}
+<div>
+  <div class="d-flex align-items-center justify-content-between mb-2">
+    <h3 class="hm-section-title m-0" style="font-size:1.04rem;">Descubrir en FAST</h3>
+    <a href="/fast" class="small text-decoration-none">Explorar todas en FAST →</a>
+  </div>
+  <div class="row g-3">
+    {% for d in summary.discover %}
+    <div class="col-12 col-md-4">
+      <a href="/fast?run={{ d.name }}" class="card text-reset text-decoration-none h-100" style="transition:border-color 0.14s ease;">
+        <div class="card-body py-3">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <span class="fw-bold">{{ d.label }}</span>
+            {% if d.age_days is not none %}
+              <span class="small {{ 'text-warning fw-semibold' if d.age_days > 45 else 'text-secondary' }}">hace {{ d.age_days }} d</span>
+            {% endif %}
+          </div>
+          <div class="small text-secondary mb-2 num">Corte {{ d.cutoff }} · {{ d.scored }} puntuadas</div>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="fed-pill fed-pill-green">{{ d.auto }} auto (≥ {{ d.auto_threshold|num(0) }})</span>
+            <span class="fed-pill fed-pill-gold">{{ d.manual }} manual ({{ d.manual_threshold|num(0) }}–{{ d.auto_threshold|num(0) }})</span>
+          </div>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
 {% endif %}
 {% endblock %}
 
@@ -596,6 +578,7 @@
     var palette = ["#166534", "#b47818", "#0f766e", "#2563eb", "#7c3aed", "#c2410c", dark ? "#475569" : "#cfc5b4"];
     chart = echarts.init(el);
     chart.setOption({
+      animation: false,
       backgroundColor: "transparent",
       tooltip: {
         trigger: "item",
@@ -609,8 +592,8 @@
       },
       series: [{
         type: "pie",
-        radius: ["52%", "80%"],
-        center: ["36%", "50%"],
+        radius: ["48%", "74%"],
+        center: ["30%", "50%"],
         minAngle: 10,
         avoidLabelOverlap: false,
         itemStyle: { borderColor: dark ? "#171c19" : "#ffffff", borderWidth: 2, borderRadius: 4 },

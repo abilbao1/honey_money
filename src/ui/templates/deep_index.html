@@ -18,7 +18,7 @@
   </div>
   <div class="d-flex gap-2">
     <a href="/fast" class="btn btn-sm btn-outline-primary">Elegir candidatas en FAST →</a>
-    <a href="/macro" class="btn btn-sm btn-outline-secondary">Actualización general →</a>
+    <a href="/" class="btn btn-sm btn-outline-secondary">Ir a Inicio →</a>
   </div>
 </div>
 
@@ -29,13 +29,13 @@
   {% if llm_enabled %}
     Hay <strong>{{ view.queue|length }} petición(es)</strong> por contestar por el asistente de IA; la tarea que las pidió las recoge sola al terminar.
   {% else %}
-    Modo mecánico activo: hay <strong>{{ view.queue|length }} petición(es)</strong> de una sesión con LLM en pausa (activa el modo con LLM en <a href="/settings">Ajustes</a> para reanudarlas).
+    Modo mecánico activo: hay <strong>{{ view.queue|length }} petición(es)</strong> de una sesión con IA en pausa (activa el modo con IA en <a href="/settings">Ajustes</a> para reanudarlas).
   {% endif %}
 </div>
 {% endif %}
 
 {% if not view.available or not view.rows %}
-  <div class="card"><div class="card-body text-secondary">Todavía no hay análisis DEEP finalizados en <code>data/federales.db</code>.</div></div>
+  <div class="card"><div class="card-body text-secondary">Todavía no hay análisis DEEP finalizados. Selecciona candidatas en <a href="/fast">FAST</a> para empezar.</div></div>
 {% else %}
 <div class="card mb-3">
   <div class="card-header d-flex justify-content-between align-items-center">
@@ -137,12 +137,12 @@
     columnDefaults: { headerTooltip: true },
     initialSort: [{ column: "display_rank", dir: "asc" }],
     columns: [
-      { title: "#", field: "display_rank", width: 48, hozAlign: "right", sorter: "number" },
+      { title: "#", field: "display_rank", width: 34, hozAlign: "right", sorter: "number" },
       {
-        title: "Empresa y tesis", field: "ticker", minWidth: 210, widthGrow: 2,
+        title: "Empresa y tesis", field: "ticker", minWidth: 140, widthGrow: 2,
         formatter: function(cell) {
           var r = cell.getRow().getData();
-          var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
+          var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id + '&from=deep';
           var modeBadge = r.mode === 'mechanical'
             ? '<span class="badge bg-amber-lt text-amber">Mecánico</span>'
             : '<span class="badge bg-green-lt text-green">Con IA</span>';
@@ -154,14 +154,14 @@
         }
       },
       {
-        title: "Rent.", headerTooltip: "Rentabilidad anual esperada ponderada por escenarios", field: "weighted_return", width: 92, hozAlign: "right", sorter: "number",
+        title: "Rent.", headerTooltip: "Rentabilidad anual esperada ponderada por escenarios", field: "weighted_return", width: 70, hozAlign: "right", sorter: "number",
         formatter: function(cell) {
           var r = cell.getRow().getData();
           return '<span class="fed-pill fed-pill-' + (r.weighted_return_color || "none") + ' num">' + pctStr(r.weighted_return, false) + '</span>';
         }
       },
       {
-        title: "Valor / Precio", headerTooltip: "Valor estimado ponderado (potencial) y precio en la fecha del análisis", field: "weighted_value", width: 138, hozAlign: "right", sorter: "number",
+        title: "Valor / P.", headerTooltip: "Valor estimado ponderado (potencial) y precio en la fecha del análisis", field: "weighted_value", width: 112, hozAlign: "right", sorter: "number",
         formatter: function(cell) {
           var r = cell.getRow().getData();
           return '<div class="num fw-semibold">' + usdStr(r.weighted_value, 0) + ' <span class="text-secondary small fw-normal">' + pctStr(r.weighted_change, true) + '</span></div>'
@@ -169,7 +169,7 @@
         }
       },
       {
-        title: "Riesgo", headerTooltip: "Nivel de riesgo y fortalezas estructurales cumplidas", field: "risk_level", width: 96,
+        title: "Riesgo", headerTooltip: "Nivel de riesgo y fortalezas estructurales cumplidas", field: "risk_level", width: 92,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           var fort = r.strengths_total ? ('<div class="text-secondary small num mt-1">Fort. ' + r.strengths_met + '/' + r.strengths_total + '</div>') : '';
@@ -177,7 +177,7 @@
         }
       },
       {
-        title: "Estado", headerTooltip: "Estado de la tesis y nivel de alerta actual", field: "review_state", width: 102,
+        title: "Estado", headerTooltip: "Estado de la tesis y nivel de alerta actual", field: "review_state", width: 92,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           if (!r.review_state) return '<span class="fed-pill fed-pill-none">sin revisar</span>';
@@ -186,7 +186,7 @@
         }
       },
       {
-        title: "10 preguntas", field: "q_colors", width: 136, headerSort: false,
+        title: "10 preg.", field: "q_colors", width: 140, headerSort: false,
         formatter: function(cell) {
           var cols = cell.getValue() || [];
           return '<div class="hm-q10-grid">' + cols.map(function(col, i) {
@@ -195,13 +195,13 @@
         }
       },
       {
-        title: "Acciones", field: "id", width: 112, headerSort: false,
+        title: "Abrir", field: "id", width: 72, headerSort: false,
         formatter: function(cell) {
           var r = cell.getRow().getData();
-          var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
-          var html = '<div class="d-flex flex-column gap-1"><a href="' + u360 + '" class="btn btn-sm btn-outline-primary py-0 px-2">Leer DEEP</a>';
+          var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id + '&from=deep';
+          var html = '<div class="d-flex flex-column gap-1"><a href="' + u360 + '" class="btn btn-sm btn-outline-primary py-0 px-2">Leer</a>';
           if (r.has_technical) {
-            html += '<a href="/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=tecnico" class="btn btn-sm btn-outline-secondary py-0 px-2">Técnico</a>';
+            html += '<a href="/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=tecnico&from=deep" class="btn btn-sm btn-outline-secondary py-0 px-2">Técnico</a>';
           }
           return html + '</div>';
         }

@@ -1316,8 +1316,13 @@ BEGIN
 END;
 """
 
+SCHEMA_16 = """
+-- v16: store exact liquidity delta (EUR) applied by a trade so voiding restores `cash_eur` accurately.
+ALTER TABLE portfolio_trade ADD COLUMN cash_delta_eur REAL NOT NULL DEFAULT 0;
+"""
+
 MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10,
-              SCHEMA_11, SCHEMA_12, SCHEMA_13, SCHEMA_14, SCHEMA_15]     # applied in order; an applied migration is never edited
+              SCHEMA_11, SCHEMA_12, SCHEMA_13, SCHEMA_14, SCHEMA_15, SCHEMA_16]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:
@@ -1338,9 +1343,27 @@ def stored_path(path: Any) -> str:
 
 
 def resolve_path(stored: Optional[str]) -> Path:
-    """The real path of a value stored with `stored_path`."""
-    p = Path(stored or "")
-    return p if p.is_absolute() else settings.DATA_DIR / p
+    """The real path of a value stored with `stored_path`.
+
+    Also rebases legacy absolute paths containing `/data/` (e.g. from an earlier repo folder name)
+    onto the active `settings.DATA_DIR` when the original absolute path no longer exists.
+    """
+    raw = str(stored or "").strip()
+    p = Path(raw)
+    if not p.is_absolute():
+        return settings.DATA_DIR / p
+    if p.exists():
+        return p
+    norm = raw.replace("\\", "/")
+    marker = "/data/"
+    idx = norm.lower().rfind(marker)
+    if idx != -1:
+        tail = norm[idx + len(marker):].lstrip("/")
+        if tail:
+            rebased = settings.DATA_DIR / tail
+            if rebased.exists():
+                return rebased
+    return p
 
 
 def migrate(conn: sqlite3.Connection) -> int:

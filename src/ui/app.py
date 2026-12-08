@@ -11,15 +11,15 @@ import tempfile
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Undefined
 
-from src.db import connect
+from src.db import connect, resolve_path
 from src.portfolio import store as pf_store
 from src.portfolio.market import industry_label, sector_label
 from src.screening.config.settings import settings
@@ -585,24 +585,33 @@ def create_app(
         finally:
             conn.close()
 
-    # --- Portfolio (2 tabs: Posiciones & Rentabilidad y análisis) ---
+    # --- Portfolio (3 tabs: Posiciones, Rentabilidad y análisis, Dinero nuevo) ---
     @app.get("/portfolio", response_class=HTMLResponse)
     def portfolio_page(
         request: Request,
         tab: str = "posiciones",
         prefill_ticker: str = "",
         prefill_strategy: str = "",
+        amount: float = 1000.0,
+        currency: str = "EUR",
+        strategy: Optional[str] = None,
     ):
-        active_tab = tab if tab in ("posiciones", "rentabilidad") else "posiciones"
+        active_tab = tab if tab in ("posiciones", "rentabilidad", "dinero-nuevo") else "posiciones"
         view = D.load_portfolio_view()
+        alloc_view = (
+            D.load_allocate_view(amount=amount, currency=currency, strategy_filter=strategy or None)
+            if active_tab == "dinero-nuevo"
+            else None
+        )
         return templates.TemplateResponse(
             request,
             "portfolio.html",
             _ctx(
                 request,
                 "portfolio",
-                "Portfolio · Cartera",
+                "Cartera",
                 view=view,
+                alloc_view=alloc_view,
                 active_tab=active_tab,
                 prefill_ticker=prefill_ticker.upper(),
                 prefill_strategy=prefill_strategy,
@@ -725,26 +734,13 @@ def create_app(
                 target_weight=tw,
                 require_exit_reason=is_sell,
                 online=False,
+                cash_source=cash_source,
             )
             tr = res["trade"]
             kind_es = "Compra" if tr["trade_type"] == "BUY" else "Venta"
             cash_note = ""
-            if str(cash_source or "").strip().lower() == "liquidity":
-                from src import user_settings
-
-                row_cash = conn.execute("SELECT value FROM user_setting WHERE key='cash_eur'").fetchone()
-                cur_cash = float(json.loads(row_cash["value"])) if row_cash and row_cash["value"] else float(user_settings.value("cash_eur") or 0.0)
-                fx_used = float(tr.get("fx_eurusd") or 1.0)
-                gross_usd = float(tr["shares"]) * float(tr["price_usd"])
-                comm_usd = float(tr.get("commission_usd") or 0.0)
-                if tr["trade_type"] == "BUY":
-                    delta_eur = (gross_usd + comm_usd) / fx_used if fx_used > 0 else 0.0
-                    new_cash = round(max(0.0, cur_cash - delta_eur), 2)
-                else:
-                    delta_eur = max(0.0, gross_usd - comm_usd) / fx_used if fx_used > 0 else 0.0
-                    new_cash = round(cur_cash + delta_eur, 2)
-                user_settings.save(conn, {"cash_eur": new_cash})
-                cash_note = f" Liquidez actualizada a {_fmt_eur(new_cash, 0)}."
+            if res.get("new_cash_eur") is not None:
+                cash_note = f" Liquidez actualizada a {_fmt_eur(res['new_cash_eur'], 2)}."
             return _redirect_msg(
                 dest,
                 msg=f"{kind_es} registrada: {_fmt_num(tr['shares'], 4).rstrip('0').rstrip(',')} acc. de {tr['ticker']} a {_fmt_usd(tr['price_usd'])}.{cash_note}",
@@ -755,13 +751,17 @@ def create_app(
             conn.close()
 
     @app.post("/portfolio/trade/{trade_id}/void")
-    def portfolio_trade_void(trade_id: int):
+    def portfolio_trade_void(trade_id: int, return_to: str = Form("/portfolio?tab=rentabilidad")):
+        dest = return_to if return_to.startswith("/") else "/portfolio?tab=rentabilidad"
         conn = connect()
         try:
             pos = pf_store.void_trade(conn, trade_id)
-            return _redirect_msg("/portfolio", msg=f"Operación #{trade_id} anulada en {pos['ticker']}.")
+            cash_note = ""
+            if pos.get("new_cash_eur") is not None:
+                cash_note = f" Liquidez restaurada a {_fmt_eur(pos['new_cash_eur'], 2)}."
+            return _redirect_msg(dest, msg=f"Operación #{trade_id} anulada en {pos['ticker']}.{cash_note}")
         except Exception as exc:
-            return _redirect_msg("/portfolio", err=str(exc))
+            return _redirect_msg(dest, err=str(exc))
         finally:
             conn.close()
 
@@ -1147,19 +1147,74 @@ def create_app(
         currency: str = "EUR",
         strategy: Optional[str] = None,
     ):
-        view = D.load_allocate_view(amount=amount, currency=currency, strategy_filter=strategy or None)
+        view = D.load_portfolio_view()
+        alloc_view = D.load_allocate_view(amount=amount, currency=currency, strategy_filter=strategy or None)
         return templates.TemplateResponse(
             request,
-            "allocate.html",
-            _ctx(request, "allocate", "Asistente de dinero nuevo", view=view),
+            "portfolio.html",
+            _ctx(
+                request,
+                "portfolio",
+                "Cartera",
+                view=view,
+                alloc_view=alloc_view,
+                active_tab="dinero-nuevo",
+                prefill_ticker="",
+                prefill_strategy="",
+            ),
         )
 
+    def _safe_referer_path(request: Request, fallback: str = "/") -> str:
+        ref = request.headers.get("Referer") or ""
+        if ref:
+            parsed = urlparse(ref)
+            if parsed.path and parsed.path.startswith("/") and not parsed.path.startswith("/company/search"):
+                return parsed.path + (f"?{parsed.query}" if parsed.query else "")
+        return fallback
+
+    def _infer_company_slug(request: Request, from_section: str, view: Dict[str, Any]) -> str:
+        valid = {"dashboard", "macro", "fast", "deep", "technical", "watchlist", "portfolio", "journal", "news", "track-record", "settings"}
+        cleaned = (from_section or "").strip().lower()
+        if cleaned in valid:
+            return cleaned
+        ref = request.headers.get("Referer") or ""
+        if ref:
+            path = urlparse(ref).path or ""
+            prefix_map = (
+                ("/fast", "fast"),
+                ("/deep", "deep"),
+                ("/technical", "technical"),
+                ("/watchlist", "watchlist"),
+                ("/portfolio", "portfolio"),
+                ("/allocate", "portfolio"),
+                ("/journal", "journal"),
+                ("/news", "news"),
+                ("/track-record", "track-record"),
+                ("/macro", "macro"),
+                ("/settings", "settings"),
+            )
+            for pref, slug in prefix_map:
+                if path == pref or path.startswith(pref + "/"):
+                    return slug
+            if path == "/":
+                return "dashboard"
+        if view.get("open_position"):
+            return "portfolio"
+        if view.get("watchlist_item"):
+            return "watchlist"
+        return "deep"
+
     @app.get("/company/search")
-    def company_search(q: str = ""):
-        tok = q.strip().upper()
-        if not tok or not _SAFE_TICKER.match(tok):
-            return _redirect_msg("/", err="Introduce un ticker o CIK estadounidense válido (ej. DECK).")
-        return RedirectResponse(f"/company/{quote(tok)}", status_code=303)
+    def company_search(request: Request, q: str = ""):
+        raw = q.strip()
+        back = _safe_referer_path(request, "/")
+        if not raw:
+            return _redirect_msg(back, err="Introduce un ticker, nombre o CIK de una empresa estadounidense (ej. DECK o Deckers).")
+        resolved = D.search_company_token(raw)
+        if not resolved:
+            return _redirect_msg(back, err=f"No se encontró ninguna empresa estadounidense para «{raw}».")
+        from_slug = _infer_company_slug(request, "", {})
+        return RedirectResponse(f"/company/{quote(resolved)}?from={quote(from_slug)}", status_code=303)
 
     @app.get("/company/{ticker_or_cik}", response_class=HTMLResponse)
     def company_360_page(
@@ -1168,10 +1223,12 @@ def create_app(
         strategy: Optional[str] = None,
         tab: str = "resumen",
         analysis_id: Optional[int] = None,
+        from_section: str = Query("", alias="from"),
     ):
         tok = ticker_or_cik.strip()
+        back = _safe_referer_path(request, "/")
         if not tok or not _SAFE_TICKER.match(tok):
-            raise HTTPException(status_code=400, detail="Ticker o CIK inválido")
+            return _redirect_msg(back, err=f"«{tok}» no es un ticker ni CIK válido.")
         view = D.load_company_360_view(
             ticker_or_cik=tok,
             strategy_id=strategy or None,
@@ -1179,16 +1236,17 @@ def create_app(
             active_tab=tab,
         )
         if not view:
-            raise HTTPException(status_code=404, detail=f"Empresa «{tok}» no encontrada en el universo estadounidense.")
+            return _redirect_msg(back, err=f"Empresa «{tok.upper()}» no encontrada en el universo estadounidense.")
         if view.get("active_tab") == "deep" and view.get("selected_analysis_id"):
             from src.monitoring.triggers import mark_deep_read
 
             with connect() as _c_read:
                 mark_deep_read(_c_read, [int(view["selected_analysis_id"])])
+        origin_slug = _infer_company_slug(request, from_section, view)
         return templates.TemplateResponse(
             request,
             "company_360.html",
-            _ctx(request, "portfolio", f"{view['ticker']} — Vista 360°", view=view),
+            _ctx(request, origin_slug, f"{view['ticker']} — Vista 360°", view=view, origin_slug=origin_slug),
         )
 
     @app.post("/company/{ticker_or_cik}/target-weight")
@@ -1423,7 +1481,7 @@ def create_app(
                 cli_args.append("--offline")
             if use_explain:
                 cli_args.append("--explain")
-            label = "Actualizar Macro" + (" (con lectura IA)" if use_explain else " (mecánico)")
+            label = "Actualizar Macro y empresas seguidas" + (" (con IA)" if use_explain else " (sin IA)")
             scope_key = "global:update"
         elif action == "deep_review":
             if not clean_tickers:
@@ -1470,7 +1528,7 @@ def create_app(
                 match = next((r for r in all_runs if r["strategy_id"] == norm_sid), all_runs[0] if all_runs else None)
             if not match:
                 raise HTTPException(status_code=404, detail="No existe ningún corte FAST disponible.")
-            run_path = match["path"]
+            run_path = str(resolve_path(match["path"]))
             job_sid = match["strategy_id"]
             cli_args = ["deep", "--run-dir", run_path, "--only", *clean_tickers]
             if is_offline:
@@ -1482,7 +1540,7 @@ def create_app(
                 raise HTTPException(status_code=400, detail="Nombre de corte inválido")
             all_runs = D.list_fast_runs()
             match = next((r for r in all_runs if r["name"] == run_name), None)
-            run_path = match["path"] if match else str(settings.DATA_DIR / "runs" / run_name)
+            run_path = str(resolve_path(match["path"])) if match else str(settings.DATA_DIR / "runs" / run_name)
             cli_args = ["health", "--run-dir", run_path, "--review"]
             label = f"Revisión calidad de datos ({run_name})"
             scope_key = f"health:{run_name}"

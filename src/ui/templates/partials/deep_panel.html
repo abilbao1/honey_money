@@ -15,11 +15,12 @@
 </div>
 {% endif %}
 
-<!-- Header & Summary Card -->
+<!-- Header & Summary Card (compact when embedded inside Vista 360°) -->
 <div class="card mb-3">
   <div class="card-body">
-    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3 pb-3 border-bottom">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
       <div class="min-w-0">
+        {% if not embedded_in_360|default(False) %}
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
           <h2 class="m-0">{{ deep.ticker }} — {{ deep.name }}</h2>
           {% if deep.mode == 'mechanical' %}
@@ -28,7 +29,11 @@
             <span class="fed-pill fed-pill-green">Con IA</span>
           {% endif %}
         </div>
-        <div class="text-secondary small d-flex flex-wrap gap-2">
+        {% endif %}
+        <div class="text-secondary small d-flex flex-wrap align-items-center gap-2">
+          {% if embedded_in_360|default(False) %}
+            <span class="fed-pill {% if deep.mode == 'mechanical' %}fed-pill-amber{% else %}fed-pill-green{% endif %}" style="font-size:0.7rem;">{{ 'Mecánico' if deep.mode == 'mechanical' else 'Con IA' }}</span>
+          {% endif %}
           <span>{{ deep.strategy_id|strategy }} v{{ deep.strategy_version }}</span>
           <span>·</span>
           <span>Corte <strong class="text-body num">{{ deep.cutoff }}</strong></span>
@@ -38,13 +43,10 @@
           <span class="num">#{{ deep.id }}</span>
         </div>
       </div>
-      <div class="d-flex align-items-center gap-3 flex-shrink-0 px-3 py-2 rounded" style="background:var(--hm-surface-subtle);border:1px solid var(--hm-border);">
+      <div class="d-flex align-items-center gap-3 flex-shrink-0 px-3 py-1 rounded" style="background:var(--hm-surface-subtle);border:1px solid var(--hm-border);">
         <div class="text-md-end">
-          <div class="hm-kpi-label" style="font-size:0.66rem;">Precio del análisis ({{ deep.cutoff }})</div>
-          <div class="h2 mb-0 num">{{ deep.price|usd(2) }}</div>
-          {% if view is defined and view.price_usd is not none and view.price_date and view.price_date != deep.cutoff %}
-            <div class="text-secondary small num">Hoy: <strong>{{ view.price_usd|usd(2) }}</strong></div>
-          {% endif %}
+          <div class="hm-kpi-label" style="font-size:0.64rem;">Precio del análisis ({{ deep.cutoff }})</div>
+          <div class="h3 mb-0 num">{{ deep.price|usd(2) }}</div>
         </div>
       </div>
     </div>
@@ -140,7 +142,7 @@
               <span class="fed-pill fed-pill-{{ rv.alert_color }}">Nivel {{ rv.alert_level }} · {{ rv.alert_label }} ({{ rv.alert_cause }})</span>
               <span class="fed-pill {% if rv.mode == 'mechanical' %}fed-pill-amber{% else %}fed-pill-blue{% endif %}">{{ rv.mode_label }}</span>
               {% if rv.needs_llm_review %}
-                <span class="fed-pill fed-pill-red">Revisión pendiente: necesita LLM</span>
+                <span class="fed-pill fed-pill-red">Revisión pendiente: necesita IA</span>
               {% endif %}
             </div>
             <div class="text-secondary small num">

@@ -5,7 +5,7 @@
 {% set s = pf.summary %}
 {% set cur_tab = active_tab|default('posiciones') %}
 
-<!-- 2 clean internal tabs: Posiciones | Rentabilidad y análisis -->
+<!-- 3 clean internal tabs: Posiciones | Rentabilidad y análisis | Dinero nuevo -->
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
   <nav class="hm-tabs mb-0 flex-grow-1" role="tablist" aria-label="Secciones de cartera">
     <a href="/portfolio?tab=posiciones" class="hm-tab {% if cur_tab == 'posiciones' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'posiciones' else 'false' }}">
@@ -15,11 +15,13 @@
     <a href="/portfolio?tab=rentabilidad" class="hm-tab {% if cur_tab == 'rentabilidad' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'rentabilidad' else 'false' }}">
       Rentabilidad y análisis
     </a>
+    <a href="/portfolio?tab=dinero-nuevo" class="hm-tab {% if cur_tab == 'dinero-nuevo' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'dinero-nuevo' else 'false' }}">
+      Dinero nuevo
+    </a>
   </nav>
   <div class="d-flex align-items-center gap-3 pb-2 small text-secondary">
-    <span class="num">EUR/USD <strong class="text-body">{{ pf.fx_eurusd|num(4) }}</strong>{% if pf.fx_source == "last_trade" %} <span class="text-warning" title="No hay serie EUR/USD descargada: se usa el tipo de tu última operación. Pulsa «Actualizar».">(tipo de tu última operación)</span>{% elif not pf.fx_eurusd %} <span class="text-warning">(sin tipo de cambio: los importes en EUR no son fiables)</span>{% endif %}</span>
+    <span class="num">EUR/USD <strong class="text-body">{{ pf.fx_eurusd|num(4) }}</strong>{% if pf.fx_source == "last_trade" %} <span class="text-warning" title="No hay serie EUR/USD descargada: se usa el tipo de tu última operación. Pulsa «Actualizar todo» en Inicio.">(tipo de tu última operación)</span>{% elif not pf.fx_eurusd %} <span class="text-warning">(sin tipo de cambio: los importes en EUR no son fiables)</span>{% endif %}</span>
     {% if view.last_update %}<span class="d-none d-sm-inline num">Act. {{ view.last_update }}</span>{% endif %}
-    <a href="/allocate" class="btn btn-outline-primary btn-sm">Dinero nuevo →</a>
   </div>
 </div>
 <div class="border-bottom mb-4" style="margin-top:-1px;"></div>
@@ -71,15 +73,16 @@
 </div>
 {% endif %}
 
-<!-- Compact 4 KPI Cards (always visible on both tabs) -->
+<!-- Compact 4 KPI Cards (visible on Posiciones & Rentabilidad tabs) -->
+{% if cur_tab != 'dinero-nuevo' %}
 <div class="row row-deck g-3 mb-4">
   <div class="col-6 col-lg-3">
     <div class="hm-kpi">
       <div class="hm-kpi-label">Valor de cartera</div>
       <div class="hm-kpi-value">{{ s.total_value_eur|eur(2) }}</div>
-      <div class="hm-kpi-sub num">{{ s.total_value_usd|usd(0) }} · Coste {{ s.cost_basis_eur|eur(0) }}</div>
+      <div class="hm-kpi-sub num">{{ s.total_value_usd|usd(0) }} · Coste {{ s.cost_basis_eur|eur(2) }}</div>
       <div class="hm-kpi-sub num">
-        Liquidez {{ s.cash_eur|eur(0) }} · Capital {{ s.capital_eur|eur(0) }}
+        Liquidez {{ s.cash_eur|eur(2) }} · Total {{ s.capital_eur|eur(2) }}
         {% if not s.cash_eur %}(<a href="/settings">Ajustes</a>){% endif %}
       </div>
     </div>
@@ -102,17 +105,17 @@
   <div class="col-6 col-lg-3">
     <div class="hm-kpi">
       <div class="hm-kpi-label">Desglose EUR</div>
-      <div class="small mt-2 num d-flex justify-content-between">
+      <div class="small mt-2 num d-flex justify-content-between gap-2">
         <span class="text-secondary">Empresa</span>
-        <strong class="{% if s.stock_effect_eur >= 0 %}text-success{% else %}text-danger{% endif %}">{{ s.stock_effect_eur|eur(2, true) }}</strong>
+        <strong class="text-nowrap {% if s.stock_effect_eur >= 0 %}text-success{% else %}text-danger{% endif %}">{{ s.stock_effect_eur|eur(2, true) }}</strong>
       </div>
-      <div class="small num d-flex justify-content-between">
+      <div class="small num d-flex justify-content-between gap-2">
         <span class="text-secondary">Dividendos</span>
-        <strong class="text-success">{{ s.dividends_net_eur|eur(2, true) }}</strong>
+        <strong class="text-nowrap text-success">{{ s.dividends_net_eur|eur(2, true) }}</strong>
       </div>
-      <div class="small num d-flex justify-content-between">
+      <div class="small num d-flex justify-content-between gap-2">
         <span class="text-secondary">Divisa</span>
-        <strong class="{% if s.fx_effect_eur >= 0 %}text-success{% else %}text-danger{% endif %}">{{ s.fx_effect_eur|eur(2, true) }}</strong>
+        <strong class="text-nowrap {% if s.fx_effect_eur >= 0 %}text-success{% else %}text-danger{% endif %}">{{ s.fx_effect_eur|eur(2, true) }}</strong>
       </div>
     </div>
   </div>
@@ -127,11 +130,16 @@
     </div>
   </div>
 </div>
+{% endif %}
 
-{% if cur_tab == 'posiciones' %}
+{% if cur_tab == 'dinero-nuevo' %}
+<!-- ==================== TAB 3: DINERO NUEVO ==================== -->
+{% include "partials/allocate_panel.html" %}
+
+{% elif cur_tab == 'posiciones' %}
 <!-- ==================== TAB 1: POSICIONES + DONUT + ALTA ==================== -->
 
-<!-- Combined Open Positions Table (Studied + External together) + Donut Wheel -->
+<!-- Condensed Open Positions Table (fits cleanly without horizontal scroll) + Donut Wheel -->
 <div class="row row-cards mb-4">
   <div class="col-xl-8">
     <div class="card h-100">
@@ -141,18 +149,16 @@
       </div>
       {% if pf.open_positions %}
       <div class="table-responsive">
-        <table class="table table-vcenter card-table table-hover">
+        <table class="table table-vcenter card-table table-hover small hm-tight">
           <thead>
             <tr>
               <th>Empresa</th>
               <th>Estrategia</th>
-              <th class="text-end">Acc. / Coste</th>
-              <th class="text-end">Precio hoy</th>
-              <th class="text-end">Valor EUR</th>
-              <th>Peso en cartera</th>
-              <th class="text-end">Rent. EUR / USD</th>
+              <th class="text-end">Precio</th>
+              <th class="text-end">Valor</th>
+              <th>Peso</th>
+              <th class="text-end">Rent. EUR</th>
               <th class="text-end">Rent. esp.</th>
-              <th class="text-end">Beta</th>
             </tr>
           </thead>
           <tbody>
@@ -162,11 +168,11 @@
             <tr>
               <td>
                 <div class="fw-bold">
-                  <a href="/company/{{ p.ticker }}?strategy={{ p.strategy_id }}" class="text-decoration-none">{{ p.ticker }}</a>
+                  <a href="/company/{{ p.ticker }}?strategy={{ p.strategy_id }}&from=portfolio" class="text-decoration-none">{{ p.ticker }}</a>
                 </div>
-                <div class="text-secondary small text-wrap" style="max-width: 190px;">{{ p.name }}</div>
+                <div class="text-secondary text-truncate" style="max-width: 150px;font-size:0.74rem;" title="{{ p.name }}">{{ p.name }}</div>
                 {% if p.has_deep %}
-                  <div class="small num mt-1 {% if p.distance_to_max_pct is not none and p.distance_to_max_pct > 0 %}text-warning{% else %}text-secondary{% endif %}" style="font-size:0.72rem;">
+                  <div class="num {% if p.distance_to_max_pct is not none and p.distance_to_max_pct > 0 %}text-warning{% else %}text-secondary{% endif %}" style="font-size:0.7rem;">
                     Techo {{ p.max_acceptable_price|usd(2) }} ({{ p.distance_to_max_pct|pct(1, true) }})
                   </div>
                 {% endif %}
@@ -177,52 +183,49 @@
                 {% else %}
                   <span class="fed-pill fed-pill-blue">{{ p.strategy_label }}</span>
                   {% if p.has_deep and (p.alert_level or 0) >= 2 %}
-                    <div class="mt-1"><span class="fed-pill fed-pill-red" style="font-size:0.68rem;">Alerta N{{ p.alert_level }}</span></div>
+                    <div class="mt-1"><span class="fed-pill fed-pill-red" style="font-size:0.66rem;">Alerta N{{ p.alert_level }}</span></div>
                   {% endif %}
                 {% endif %}
               </td>
-              <td class="text-end num">
-                <div>{{ p.shares|num(2) }}</div>
-                <div class="text-secondary small">{{ p.avg_cost_usd|usd(2) }}</div>
-              </td>
-              <td class="text-end num">
+              <td class="text-end num text-nowrap">
                 <div>{{ p.price_usd|usd(2) }}</div>
-                {% if p.price_date %}<div class="text-secondary" style="font-size: 0.7rem;">{{ p.price_date }}</div>{% endif %}
+                <div class="text-secondary" style="font-size:0.7rem;">Coste {{ p.avg_cost_usd|usd(2) }}</div>
               </td>
-              <td class="text-end num">
+              <td class="text-end num text-nowrap">
                 <div class="fw-semibold">{{ p.market_value_eur|eur(2) }}</div>
-                <div class="text-secondary small">{{ p.market_value_usd|usd(0) }}</div>
+                <div class="text-secondary" style="font-size:0.7rem;">{{ p.shares|num(2) }} acc.</div>
               </td>
-              <td class="hm-weight-cell">
-                <div class="d-flex justify-content-between align-items-baseline small num">
+              <td class="hm-weight-cell" style="min-width:94px;">
+                <div class="d-flex justify-content-between align-items-baseline num">
                   <strong>{{ p.weight|pct(1) }}</strong>
-                  <span class="text-secondary" style="font-size:0.7rem;">cartera</span>
+                  {% if not is_ext %}
+                    <span class="text-secondary" style="font-size:0.68rem;">obj. {{ p.effective_target_weight|pct(0) }}</span>
+                  {% endif %}
                 </div>
                 {% if not is_ext %}
                   <div class="hm-weight-track">
                     <div class="hm-weight-fill {% if p.concentration_level == 'red' %}is-red{% elif p.concentration_level == 'amber' %}is-amber{% endif %}" style="width: {{ fill_pct_clamped }}%;"></div>
                   </div>
-                  <div class="text-secondary num" style="font-size:0.7rem;">
-                    {{ p.position_fill_pct|pct(0) }} de tu objetivo ({{ p.effective_target_weight|pct(0) }})
+                  <div class="text-secondary num" style="font-size:0.68rem;">
+                    {{ p.position_fill_pct|pct(0) }} cubierto
                   </div>
                 {% else %}
-                  <div class="text-secondary" style="font-size:0.7rem;">Sin objetivo</div>
+                  <div class="text-secondary" style="font-size:0.68rem;">Sin objetivo</div>
                 {% endif %}
               </td>
-              <td class="text-end num">
+              <td class="text-end num text-nowrap">
                 <div class="fw-semibold {% if p.return_eur is not none and p.return_eur >= 0 %}text-success{% elif p.return_eur is not none %}text-danger{% endif %}">
-                  {{ p.return_eur|pct(1, true) }} EUR
+                  {{ p.return_eur|pct(1, true) }}
                 </div>
-                <div class="text-secondary small">{{ p.return_usd|pct(1, true) }} USD</div>
+                <div class="text-secondary" style="font-size:0.7rem;">{{ p.return_usd|pct(1, true) }} USD</div>
               </td>
               <td class="text-end num">
                 {% if p.expected_return is not none %}
                   <span class="fed-pill fed-pill-{{ p.expected_return_color or 'none' }}">{{ p.expected_return|pct(1) }}</span>
                 {% else %}
-                  <span class="text-secondary small">—</span>
+                  <span class="text-secondary">—</span>
                 {% endif %}
               </td>
-              <td class="text-end num">{{ p.beta|num(2) }}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -240,7 +243,7 @@
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title m-0">Reparto de capital</h3>
-        <span class="text-secondary small num">{{ s.capital_eur|eur(0) }}</span>
+        <span class="text-secondary small num">{{ s.capital_eur|eur(2) }}</span>
       </div>
       <div class="card-body d-flex flex-column justify-content-center">
         {% if pf.open_positions or s.cash_eur > 0 %}
@@ -272,6 +275,19 @@
       {% endif %}
     {% endfor %}
 
+    {% set prefill_wanted = (prefill_ticker and prefill_strategy and prefill_strategy != 'EXTERNAL') %}
+    {% set prefill_matched = namespace(found=false) %}
+    {% for opt in studied_opts %}
+      {% if prefill_ticker and prefill_ticker.upper() == opt.ticker.upper() and (not prefill_strategy or prefill_strategy == opt.strategy_id) %}
+        {% set prefill_matched.found = true %}
+      {% endif %}
+    {% endfor %}
+    {% if prefill_wanted and not prefill_matched.found %}
+      <div class="alert alert-warning py-2 px-3 small mb-3">
+        <strong>{{ prefill_ticker }} ({{ prefill_strategy|strategy }})</strong> no está habilitada para nueva entrada ahora mismo (puede que ya tengas una posición abierta de {{ prefill_ticker }} bajo otra estrategia, o que el análisis técnico no tenga entrada disponible hoy).
+      </div>
+    {% endif %}
+
     {% if studied_opts %}
     <form method="post" action="/portfolio/trade" id="trade-form" class="row g-2 align-items-end" data-price-check>
       <input type="hidden" name="price_confirmed" value="" />
@@ -279,6 +295,9 @@
       <div class="col-12 col-sm-6 col-lg-3">
         <label class="form-label small mb-1">Empresa analizada</label>
         <select name="ticker" id="tf-pair" class="form-select form-select-sm" required>
+          {% if prefill_wanted and not prefill_matched.found %}
+            <option value="" selected disabled>Selecciona empresa…</option>
+          {% endif %}
           {% for opt in studied_opts %}
             {% set pair_val = opt.ticker ~ '|' ~ opt.strategy_id %}
             <option value="{{ pair_val }}" {% if prefill_ticker and prefill_ticker.upper() == opt.ticker.upper() and (not prefill_strategy or prefill_strategy == opt.strategy_id) %}selected{% endif %}>
@@ -321,9 +340,9 @@
       </div>
       <div class="col-12 col-sm-6 col-lg-3" id="tf-cash-source-wrap">
         <label class="form-label small mb-1" id="tf-cash-source-lbl">Origen del capital</label>
-        <select name="cash_source" id="tf-cash-source" class="form-select form-select-sm">
+        <select name="cash_source" id="tf-cash-source" class="form-select form-select-sm" data-cash-label="{{ s.cash_eur|eur(2) }}">
           <option value="new_money">Dinero nuevo</option>
-          <option value="liquidity">Usar liquidez ({{ s.cash_eur|eur(0) }})</option>
+          <option value="liquidity">Usar liquidez ({{ s.cash_eur|eur(2) }})</option>
         </select>
       </div>
       <div class="col-12 col-lg-5">
@@ -343,7 +362,7 @@
       </div>
     {% endif %}
 
-    <!-- External US broker holdings (same btn-primary color!) -->
+    <!-- External US broker holdings -->
     <div class="mt-3 pt-2 border-top small" id="external-trade">
       <details {% if prefill_ticker and prefill_strategy == 'EXTERNAL' %}open{% endif %}>
         <summary class="text-secondary fw-semibold" style="cursor: pointer;">+ Añadir operación de empresa externa (EE. UU.)</summary>
@@ -388,9 +407,9 @@
           </div>
           <div class="col-12 col-sm-6 col-lg-3">
             <label class="form-label small mb-1" id="tf-ext-cash-lbl">Origen del capital</label>
-            <select name="cash_source" id="tf-ext-cash" class="form-select form-select-sm">
+            <select name="cash_source" id="tf-ext-cash" class="form-select form-select-sm" data-cash-label="{{ s.cash_eur|eur(2) }}">
               <option value="new_money">Dinero nuevo</option>
-              <option value="liquidity">Usar liquidez ({{ s.cash_eur|eur(0) }})</option>
+              <option value="liquidity">Usar liquidez ({{ s.cash_eur|eur(2) }})</option>
             </select>
           </div>
           <div class="col-12 col-lg-3">
@@ -405,43 +424,6 @@
     </div>
   </div>
 </div>
-
-<!-- Compact collapsible Trade History on Tab 1 -->
-<details class="q-detail">
-  <summary><span>Historial de operaciones</span></summary>
-  <div class="detail-body">
-    {% if pf.trades %}
-    <div class="table-responsive">
-      <table class="table table-sm table-vcenter mb-0">
-        <thead>
-          <tr><th>Fecha</th><th>Tipo</th><th>Ticker</th><th class="text-end">Acciones</th><th class="text-end">Precio USD</th><th class="text-end">EUR/USD</th><th class="text-end">Comisión</th><th>Nota</th><th class="text-end"></th></tr>
-        </thead>
-        <tbody>
-          {% for tr in pf.trades %}
-          <tr>
-            <td class="num">{{ tr.trade_date }}</td>
-            <td><span class="fed-pill {% if tr.trade_type == 'BUY' %}fed-pill-green{% else %}fed-pill-amber{% endif %}">{{ 'Compra' if tr.trade_type == 'BUY' else 'Venta' }}</span></td>
-            <td><strong>{{ tr.ticker }}</strong></td>
-            <td class="text-end num">{{ tr.shares|num(4) }}</td>
-            <td class="text-end num">{{ tr.price_usd|usd(2) }}</td>
-            <td class="text-end num">{{ tr.fx_eurusd|num(4) }}</td>
-            <td class="text-end num">{{ tr.commission_usd|usd(2) }}</td>
-            <td class="small text-secondary">{{ tr.notes or '—' }}</td>
-            <td class="text-end">
-              <form method="post" action="/portfolio/trade/{{ tr.id }}/void" class="d-inline" onsubmit="return confirm('¿Anular esta operación?');">
-                <button type="submit" class="btn btn-sm py-0 px-2 btn-outline-danger">Anular</button>
-              </form>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-      <div class="text-secondary small">Todavía no hay operaciones registradas.</div>
-    {% endif %}
-  </div>
-</details>
 
 {% else %}
 <!-- ==================== TAB 2: RENTABILIDAD Y ANÁLISIS ==================== -->
@@ -502,9 +484,9 @@
         {% if pf.by_strategy %}
           {% for st in pf.by_strategy %}
             <div class="mb-3">
-              <div class="d-flex justify-content-between small mb-1">
-                <span>{{ st.label }} ({{ st.count }})</span>
-                <span class="num">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 small mb-1">
+                <span class="text-nowrap">{{ st.label }} ({{ st.count }})</span>
+                <span class="num text-nowrap">
                   <strong>{{ st.weight|pct(1) }}</strong>
                   {% if st.macro_target is not none %}<span class="text-secondary">/ {{ st.macro_target|pct(0) }}</span>{% endif %}
                   {% if st.flagged %}<span class="fed-pill fed-pill-amber ms-1" style="font-size:0.66rem;">Desvío</span>{% endif %}
@@ -633,7 +615,8 @@
             <td class="text-end num">{{ tr.commission_usd|usd(2) }}</td>
             <td class="small text-secondary">{{ tr.notes or '—' }}</td>
             <td class="text-end">
-              <form method="post" action="/portfolio/trade/{{ tr.id }}/void" class="d-inline" onsubmit="return confirm('¿Anular esta operación?');">
+              <form method="post" action="/portfolio/trade/{{ tr.id }}/void" class="d-inline" onsubmit="return confirm('¿Anular esta operación? Si afectó a tu liquidez, el saldo se restaurará automáticamente.');">
+                <input type="hidden" name="return_to" value="/portfolio?tab=rentabilidad" />
                 <button type="submit" class="btn btn-sm py-0 px-2 btn-outline-danger">Anular</button>
               </form>
             </td>
@@ -672,9 +655,12 @@
 
   function syncCashLabels(isSell, lblEl, selEl) {
     if (!lblEl || !selEl || selEl.options.length < 2) return;
+    var cashLbl = selEl.dataset.cashLabel || "";
     lblEl.textContent = isSell ? "Destino del importe" : "Origen del capital";
     selEl.options[0].textContent = isSell ? "Retirar (no suma a liquidez)" : "Dinero nuevo";
-    selEl.options[1].textContent = isSell ? "Sumar a liquidez" : "Usar liquidez";
+    selEl.options[1].textContent = isSell
+      ? ("Sumar a liquidez" + (cashLbl ? " (" + cashLbl + ")" : ""))
+      : ("Usar liquidez" + (cashLbl ? " (" + cashLbl + ")" : ""));
   }
 
   function syncTradeType() {
@@ -737,6 +723,7 @@
     if (CASH_EUR > 0) data.push({ name: "Liquidez", value: CASH_EUR });
     donutChart = echarts.init(donutEl);
     donutChart.setOption({
+      animation: false,
       backgroundColor: "transparent",
       tooltip: {
         trigger: "item",
@@ -831,22 +818,74 @@
       xAxis: { name: "Calidad FAST", nameLocation: "middle", nameGap: 26, nameTextStyle: { color: fg, fontSize: 11 }, min: 40, max: 100, axisLabel: { color: fg }, splitLine: { lineStyle: { color: grid } } },
       yAxis: { name: "Rent. esp. hoy %", nameTextStyle: { color: fg, fontSize: 11 }, axisLabel: { color: fg, formatter: "{value} %" }, splitLine: { lineStyle: { color: grid } } },
       series: [
-        { name: "Cartera", type: "scatter", data: pfData, symbolSize: function(val) { return Math.max(14, Math.min(42, 10 + (val[2] || 0) * 1.4)); }, label: { show: true, position: "top", distance: 6, formatter: function(p) { return p.data.meta.ticker; }, color: fg, fontSize: 11, fontWeight: 600 }, labelLayout: { hideOverlap: true } },
-        { name: "Watchlist", type: "scatter", symbol: "diamond", symbolSize: 14, data: wlData, label: { show: true, position: "top", distance: 6, formatter: function(p) { return p.data.meta.ticker; }, color: fg, fontSize: 11 }, labelLayout: { hideOverlap: true } }
+        { name: "Cartera", type: "scatter", data: pfData, symbolSize: function(val) { return Math.max(14, Math.min(42, 10 + (val[2] || 0) * 1.4)); }, label: { show: true, position: "top", distance: 6, formatter: function(p) { return p.data.meta.ticker; }, color: dark ? "#f1eee7" : "#1b1916", fontSize: 11, fontWeight: 700 }, labelLayout: { hideOverlap: true } },
+        { name: "Watchlist", type: "scatter", symbol: "diamond", symbolSize: 14, data: wlData, label: { show: true, position: "top", distance: 6, formatter: function(p) { return p.data.meta.ticker; }, color: dark ? "#f1eee7" : "#1b1916", fontSize: 11, fontWeight: 600 }, labelLayout: { hideOverlap: true } }
       ]
     });
   }
   renderOpp();
 
+  // Strategy bands donut on Tab 3 (Dinero nuevo)
+  var ALLOC_BANDS = {{ (alloc_view.result.strategy_bands if (alloc_view and alloc_view.available and alloc_view.result) else [])|tojson_safe|safe }};
+  var allocDonutEl = document.getElementById("alloc-strat-donut");
+  var allocDonutChart = null;
+  function renderAllocDonut() {
+    if (!allocDonutEl || !window.echarts || !ALLOC_BANDS || !ALLOC_BANDS.length) return;
+    if (allocDonutChart) allocDonutChart.dispose();
+    var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    var hasWeights = ALLOC_BANDS.some(function(b) { return (b.current_weight || 0) > 0; });
+    var data = ALLOC_BANDS.map(function(b) {
+      var v = hasWeights ? (b.current_weight || 0) * 100 : (b.macro_target || 0) * 100;
+      return { name: b.label, value: Number(v.toFixed(1)) };
+    }).filter(function(d) { return d.value > 0; });
+    if (!data.length) return;
+    var singleSlice = data.length === 1;
+    allocDonutChart = echarts.init(allocDonutEl);
+    allocDonutChart.setOption({
+      animation: false,
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "item",
+        formatter: function(p) {
+          return "<strong>" + p.name + "</strong>: " + p.value + " % (" + (hasWeights ? "actual" : "banda Macro") + ")";
+        }
+      },
+      legend: { bottom: 0, textStyle: { color: dark ? "#cbd5e1" : "#4e4840", fontSize: 10 }, itemWidth: 9, itemHeight: 9 },
+      series: [{
+        type: "pie",
+        radius: ["52%", "78%"],
+        center: ["50%", "42%"],
+        itemStyle: {
+          borderColor: dark ? "#171c19" : "#ffffff",
+          borderWidth: singleSlice ? 0 : 2,
+          borderRadius: singleSlice ? 0 : 4
+        },
+        label: singleSlice ? {
+          show: true,
+          position: "center",
+          formatter: data[0].value + "%",
+          fontSize: 16,
+          fontWeight: 700,
+          color: dark ? "#f1eee7" : "#1b1916"
+        } : { show: false },
+        color: ["#166534", "#b47818", "#0f766e", "#64748b", "#2563eb"],
+        data: data
+      }]
+    });
+  }
+  renderAllocDonut();
+
   window.addEventListener("resize", function() {
     if (donutChart) donutChart.resize();
     if (twrChart) twrChart.resize();
     if (oppChart) oppChart.resize();
+    if (allocDonutChart) allocDonutChart.resize();
   });
   window.addEventListener("federales:theme", function() {
     renderDonut();
     renderTwr();
     renderOpp();
+    renderAllocDonut();
   });
 })();
 </script>

@@ -18,7 +18,9 @@
   --hm-brand-soft: rgba(22, 101, 52, 0.10);
 
   --hm-gold: #a66a0f;
+  --hm-honey: var(--hm-gold);
   --hm-gold-soft: rgba(180, 120, 24, 0.13);
+  --fed-muted: var(--hm-ink-muted);
   --hm-sidebar-bg: #171412;
   --hm-sidebar-border: #2c2520;
   --hm-sidebar-text: #e9e3d8;
@@ -81,7 +83,9 @@
   --hm-brand-soft: rgba(52, 211, 153, 0.14);
 
   --hm-gold: #f5b841;
+  --hm-honey: var(--hm-gold);
   --hm-gold-soft: rgba(245, 184, 65, 0.15);
+  --fed-muted: var(--hm-ink-muted);
   --hm-sidebar-bg: #0c0f0d;
   --hm-sidebar-border: #222924;
   --hm-sidebar-text: #edeae2;
@@ -304,7 +308,7 @@ h2, h3, h4, .hm-section-title {
   background: transparent !important;
   box-shadow: none !important;
   font-size: 0.82rem;
-  width: 145px;
+  width: 175px;
   padding: 0.2rem 0.35rem 0.2rem 0;
   color: var(--hm-ink);
 }
@@ -583,13 +587,7 @@ h2, h3, h4, .hm-section-title {
   font-size: 0.72rem;
   color: var(--hm-ink-muted);
 }
-@supports (position-area: block-end) {
-  .hm-tip-pop {
-    position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block, flip-inline;
-    margin-block-start: 6px;
-  }
-}
+/* Popover positioning handled deterministically via JS getBoundingClientRect (reliable on hover + click) */
 
 /* Fix Tabler 1.x flex-alert breaking inline <strong> text nodes into columns */
 .alert:not(.d-flex) {
@@ -628,6 +626,14 @@ input.form-control-sm {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* Compact tight tables so dense financial views fit cleanly without horizontal scroll */
+.table.hm-tight > :not(caption) > * > * {
+  padding: 0.44rem 0.44rem;
+}
+.table.hm-tight thead th {
+  font-size: 0.69rem;
+  white-space: nowrap;
+}
 
 /* Semantic pills (plus .pill aliases used in formatted FAST stats) */
 .fed-pill, .pill {
@@ -651,8 +657,12 @@ input.form-control-sm {
 .fed-pill-none, .pill-none   { background: var(--fed-muted-bg); color: var(--fed-muted-fg); }
 .table .fed-pill,
 .table .pill,
+.tabulator .fed-pill,
+.tabulator .pill,
 .fed-pill.num {
   white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 
 .fed-dot {
@@ -962,7 +972,9 @@ details.q-detail[open] > summary {
 .fc .fc-toolbar-title {
   font-size: 1.05rem;
   font-weight: 650;
-  text-transform: capitalize;
+}
+.fc .fc-toolbar-title::first-letter {
+  text-transform: uppercase;
 }
 .fc .fc-col-header-cell-cushion,
 .fc .fc-daygrid-day-number {
@@ -971,9 +983,13 @@ details.q-detail[open] > summary {
 }
 .fc .fc-event {
   border-radius: 5px;
-  padding: 1px 4px;
-  font-size: 0.76rem;
+  padding: 2px 4px;
+  font-size: 0.73rem;
+  line-height: 1.2;
   cursor: pointer;
+}
+.fc .fc-daygrid-event {
+  white-space: normal;
 }
 .fc .fc-event.fc-ev-estimated {
   border-style: dashed !important;
@@ -983,9 +999,14 @@ details.q-detail[open] > summary {
 /* DEEP 10-question exact 5x2 grid */
 .hm-q10-grid {
   display: grid;
-  grid-template-columns: repeat(5, 22px);
-  gap: 4px;
+  grid-template-columns: repeat(5, 21px);
+  gap: 3px;
   justify-content: start;
+}
+.hm-q10-grid .fed-dot {
+  width: 21px;
+  height: 21px;
+  font-size: 10px;
 }
 
 /* Spacious DEEP scenarios table (Modern Web Guidance responsive table rhythm) */

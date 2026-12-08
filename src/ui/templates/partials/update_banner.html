@@ -1,5 +1,5 @@
 {% if conflict_msg %}
-<div class="alert alert-warning py-2 px-3 mb-3 small d-flex align-items-center justify-content-between gap-2">
+<div class="alert alert-warning py-2 px-3 mb-3 small d-flex align-items-center justify-content-between gap-2" data-job-terminal="1">
   <span>{{ conflict_msg }}</span>
   <a href="/jobs" class="small text-decoration-none flex-shrink-0">Centro de tareas →</a>
 </div>
@@ -15,7 +15,7 @@
   <a href="/jobs" class="small text-decoration-none flex-shrink-0">Ver en Centro de tareas →</a>
 </div>
 {% elif job.status == 'done' %}
-<div class="alert alert-success py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+<div class="alert alert-success py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small" data-job-terminal="1">
   <span><strong>{{ job.label }}</strong> completada ({{ job.finished_at }}).</span>
   <div class="d-flex gap-2">
     {% if job.result_url %}
@@ -27,12 +27,17 @@
   </div>
 </div>
 {% elif job.status == 'cancelled' %}
-<div class="alert alert-secondary py-2 px-3 mb-3 small">
+<div class="alert alert-secondary py-2 px-3 mb-3 small" data-job-terminal="1">
   <strong>{{ job.label }}</strong> cancelada ({{ job.finished_at }}).
 </div>
 {% elif job.status == 'error' %}
-<div class="alert alert-danger py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
-  <span><strong>Error en {{ job.label }}</strong> (código {{ job.return_code }}).</span>
-  <a href="/jobs" class="btn btn-sm btn-outline-danger py-0">Ver registro en Centro de tareas →</a>
+<div class="alert alert-danger py-2 px-3 mb-3 d-flex flex-wrap align-items-start justify-content-between gap-2 small" data-job-terminal="1">
+  <div class="min-w-0 flex-grow-1">
+    <div><strong>Error en {{ job.label }}</strong> (código {{ job.return_code }}).</div>
+    {% if job.error_summary %}
+      <div class="mt-1 opacity-90" style="word-break:break-word;">Causa: {{ job.error_summary }}</div>
+    {% endif %}
+  </div>
+  <a href="/jobs" class="btn btn-sm btn-outline-danger py-0 flex-shrink-0">Ver registro completo →</a>
 </div>
 {% endif %}

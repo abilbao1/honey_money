@@ -37,7 +37,7 @@
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <link rel="stylesheet" href="/static/vendor/tabler.min.css" />
   <link rel="stylesheet" href="/static/vendor/tabulator_bootstrap5.min.css" />
-  <link rel="stylesheet" href="/static/app.css?v=10" />
+  <link rel="stylesheet" href="/static/app.css?v=12" />
   <script>
     (function() {
       var saved = localStorage.getItem("federales-bs-theme");
@@ -108,17 +108,11 @@
           </div>
           <div class="navbar-nav flex-row order-md-last align-items-center gap-2 flex-shrink-0">
             <form method="get" action="/company/search" class="d-none d-md-flex hm-search-group" role="search">
-              <input type="search" name="q" placeholder="Buscar empresa" aria-label="Buscar empresa por ticker" autocomplete="off" />
+              <input type="search" name="q" placeholder="Buscar ticker o nombre" aria-label="Buscar empresa por ticker o nombre" autocomplete="off" />
               <button type="submit" class="hm-search-btn" aria-label="Buscar empresa" title="Buscar empresa">
                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
               </button>
             </form>
-            <a href="/jobs" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2">
-              <span>Tareas</span>
-              <span hx-get="/jobs/badge" hx-trigger="every 4s" hx-swap="innerHTML">
-                {% include "partials/jobs_badge.html" %}
-              </span>
-            </a>
             <button type="button" class="btn btn-sm btn-outline-secondary" id="theme-toggle-btn" title="Cambiar modo claro/oscuro">
               Tema
             </button>
@@ -187,36 +181,62 @@
     })();
   </script>
   <script>
-    // Progressive enhancement for accessible native popover="hint" toggletips
+    // Deterministic accessible popover positioning & instant hover/click toggletips
     (function() {
       var supportsHint = (function() {
         var probe = document.createElement("div");
         probe.setAttribute("popover", "hint");
         return probe.popover === "hint";
       })();
-      var supportsAnchor = window.CSS && CSS.supports && CSS.supports("position-area", "block-end");
-      document.querySelectorAll(".hm-tip-pop").forEach(function(pop) {
-        if (!supportsHint) pop.setAttribute("popover", "auto");
-        if (!supportsAnchor) {
-          pop.addEventListener("toggle", function(ev) {
-            if (ev.newState !== "open") return;
-            var trig = document.querySelector('[data-hm-tip-trigger="' + pop.id + '"]');
-            if (!trig) return;
-            var r = trig.getBoundingClientRect();
-            pop.style.position = "fixed";
-            pop.style.left = Math.max(12, Math.min(r.left, window.innerWidth - 332)) + "px";
-            pop.style.top = Math.min(r.bottom + 6, window.innerHeight - 120) + "px";
-          });
-        }
-      });
-      if (!("interestForElement" in HTMLButtonElement.prototype)) {
-        document.querySelectorAll("[data-hm-tip-trigger]").forEach(function(btn) {
-          var pop = document.getElementById(btn.dataset.hmTipTrigger);
-          if (!pop || !pop.showPopover) return;
-          btn.addEventListener("mouseenter", function() { try { pop.showPopover(); } catch(e) {} });
-          btn.addEventListener("mouseleave", function() { try { pop.hidePopover(); } catch(e) {} });
+      function positionTip(pop, trig) {
+        if (!pop || !trig) return;
+        var r = trig.getBoundingClientRect();
+        var popW = Math.min(320, Math.round(window.innerWidth * 0.86));
+        var left = Math.max(12, Math.min(r.left, window.innerWidth - popW - 12));
+        var top = r.bottom + 6;
+        pop.style.position = "fixed";
+        pop.style.inset = "auto";
+        pop.style.left = Math.round(left) + "px";
+        pop.style.top = Math.round(top) + "px";
+        // Flip above trigger if clipped near bottom edge
+        requestAnimationFrame(function() {
+          var pr = pop.getBoundingClientRect();
+          if (pr.bottom > window.innerHeight - 10) {
+            var above = Math.max(10, r.top - pr.height - 6);
+            pop.style.top = Math.round(above) + "px";
+          }
         });
       }
+      document.querySelectorAll(".hm-tip-pop").forEach(function(pop) {
+        if (!supportsHint) pop.setAttribute("popover", "auto");
+        pop.addEventListener("toggle", function(ev) {
+          if (ev.newState !== "open") return;
+          var trig = document.querySelector('[data-hm-tip-trigger="' + pop.id + '"]');
+          positionTip(pop, trig);
+        });
+      });
+      document.querySelectorAll("[data-hm-tip-trigger]").forEach(function(btn) {
+        var pop = document.getElementById(btn.dataset.hmTipTrigger);
+        if (!pop || !pop.showPopover) return;
+        btn.removeAttribute("interestfor");
+        var pinned = false;
+        btn.addEventListener("click", function() {
+          pinned = !pinned;
+          positionTip(pop, btn);
+        });
+        btn.addEventListener("mouseenter", function() {
+          positionTip(pop, btn);
+          try { if (!pop.matches(":popover-open")) pop.showPopover(); } catch(e) {}
+        });
+        btn.addEventListener("mouseleave", function() {
+          if (!pinned) {
+            try { if (pop.matches(":popover-open")) pop.hidePopover(); } catch(e) {}
+          }
+        });
+        pop.addEventListener("toggle", function(ev) {
+          if (ev.newState === "closed") pinned = false;
+        });
+      });
     })();
   </script>
   <script>
@@ -246,7 +266,14 @@
     });
   </script>
   <script>
-    // Prevent double-clicks on background job launch buttons and disable immediately
+    // Prevent double-clicks on background job launch buttons and restore them cleanly if job ends/fails
+    function restoreLaunchButtons() {
+      document.querySelectorAll("button[data-hm-job-busy='1']").forEach(function(btn) {
+        btn.disabled = false;
+        if (btn.dataset.origText) btn.textContent = btn.dataset.origText;
+        delete btn.dataset.hmJobBusy;
+      });
+    }
     document.body.addEventListener("htmx:beforeRequest", function(ev) {
       var elt = ev.detail && ev.detail.elt;
       if (!elt) return;
@@ -255,6 +282,7 @@
       var btn = form.querySelector("button[type=submit]");
       if (btn && !btn.disabled) {
         btn.dataset.origText = btn.textContent;
+        btn.dataset.hmJobBusy = "1";
         btn.disabled = true;
         btn.textContent = "Iniciando…";
       }
@@ -268,8 +296,18 @@
       if (btn && ev.detail && !ev.detail.successful) {
         btn.disabled = false;
         if (btn.dataset.origText) btn.textContent = btn.dataset.origText;
+        delete btn.dataset.hmJobBusy;
       } else if (btn && ev.detail && ev.detail.successful) {
         btn.textContent = "En curso…";
+      }
+    });
+    document.body.addEventListener("htmx:afterSwap", function(ev) {
+      var tgt = ev.detail && ev.detail.target;
+      if (!tgt) return;
+      if (tgt.getAttribute && tgt.getAttribute("data-job-terminal") === "1") {
+        restoreLaunchButtons();
+      } else if (tgt.querySelector && tgt.querySelector("[data-job-terminal='1']")) {
+        restoreLaunchButtons();
       }
     });
   </script>

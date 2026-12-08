@@ -18,14 +18,14 @@
   <div class="d-flex flex-wrap align-items-center gap-2">
     {% set global_busy = active_scopes.get('global:update') %}
     {% if not llm_enabled %}
-      <span class="fed-pill fed-pill-none small">Modo mecánico (lectura narrativa requiere LLM)</span>
+      <span class="fed-pill fed-pill-none small">Modo mecánico (lectura narrativa requiere IA)</span>
     {% endif %}
     <form hx-post="/jobs/run" hx-target="#macro-job-status" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="macro" />
       <input type="hidden" name="inline_banner" value="1" />
       <button type="submit" class="btn btn-sm btn-primary" {% if global_busy %}disabled{% endif %}
-              title="Sigue el modo configurado en Ajustes ({% if llm_enabled %}con lectura IA{% else %}sin IA / requiere LLM para narrativa{% endif %})">
-        {% if global_busy %}Actualizando…{% else %}Actualizar Macro{% if llm_enabled %} (con IA){% endif %}{% endif %}
+              title="Actualiza Macro, precios y seguimiento de empresas seguidas ({% if llm_enabled %}con lectura IA{% else %}sin IA{% endif %})">
+        {% if global_busy %}Actualizando…{% else %}Actualizar Macro y seguidas{% if llm_enabled %} (con IA){% endif %}{% endif %}
       </button>
     </form>
   </div>

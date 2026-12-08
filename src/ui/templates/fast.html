@@ -150,6 +150,8 @@
 
   window.fedSendDeep = function(ticker, btnEl) {
     if (btnEl) {
+      btnEl.dataset.origText = btnEl.textContent;
+      btnEl.dataset.hmJobBusy = "1";
       btnEl.disabled = true;
       btnEl.textContent = "Iniciando…";
     }
@@ -163,11 +165,29 @@
       method: "POST",
       headers: { "HX-Request": "true" },
       body: form
-    }).then(function(r) { return r.text(); }).then(function(html) {
+    }).then(function(r) {
+      if (!r.ok && btnEl) {
+        btnEl.disabled = false;
+        if (btnEl.dataset.origText) btnEl.textContent = btnEl.dataset.origText;
+        delete btnEl.dataset.hmJobBusy;
+      }
+      return r.text();
+    }).then(function(html) {
       var box = document.getElementById("fast-job-status");
       box.innerHTML = html;
       if (window.htmx) htmx.process(box);
+      if (box.querySelector("[data-job-terminal='1']") && btnEl) {
+        btnEl.disabled = false;
+        if (btnEl.dataset.origText) btnEl.textContent = btnEl.dataset.origText;
+        delete btnEl.dataset.hmJobBusy;
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }).catch(function() {
+      if (btnEl) {
+        btnEl.disabled = false;
+        if (btnEl.dataset.origText) btnEl.textContent = btnEl.dataset.origText;
+        delete btnEl.dataset.hmJobBusy;
+      }
     });
   };
 
@@ -186,7 +206,7 @@
 
   var table = new Tabulator("#fast-table", {
     data: DATA,
-    layout: "fitDataStretch",
+    layout: "fitColumns",
     height: "620px",
     pagination: "local",
     paginationSize: 30,
@@ -209,28 +229,34 @@
     columnDefaults: { headerTooltip: true },
     initialSort: [{ column: "combined", dir: "desc" }],
     columns: [
-      { title: "#", field: "rank", width: 58, hozAlign: "right", sorter: "number" },
+      { title: "#", field: "rank", width: 40, hozAlign: "right", sorter: "number" },
       {
-        title: "Ticker", field: "ticker", width: 185, frozen: true,
+        title: "Empresa", field: "ticker", minWidth: 145, widthGrow: 2,
         formatter: function(cell) {
           var row = cell.getRow().getData();
-          var u360 = '/company/' + encodeURIComponent(row.ticker) + '?strategy=' + encodeURIComponent(STRAT_ID);
-          var html = '<a href="' + u360 + '" class="fw-bold text-decoration-none">' + row.ticker + '</a>';
-          if (row.deep_id) {
-            html += ' <span class="badge bg-green-lt text-green">DEEP</span>';
-          }
-          if (row.in_portfolio) html += ' <span class="badge bg-blue-lt text-blue">Cartera</span>';
-          else if (row.in_watchlist) html += ' <span class="badge bg-azure-lt text-azure">WL</span>';
+          var u360 = '/company/' + encodeURIComponent(row.ticker) + '?strategy=' + encodeURIComponent(STRAT_ID) + '&from=fast';
+          var html = '<div class="d-flex flex-wrap align-items-center gap-1">'
+            + '<a href="' + u360 + '" class="fw-bold text-decoration-none">' + row.ticker + '</a>';
+          if (row.deep_id) html += '<span class="badge bg-green-lt text-green">DEEP</span>';
+          if (row.in_portfolio) html += '<span class="badge bg-blue-lt text-blue">Cartera</span>';
+          else if (row.in_watchlist) html += '<span class="badge bg-azure-lt text-azure">WL</span>';
+          if (row.ten_k_check === "MATCH") html += '<span class="badge bg-green-lt text-green" title="Contraste 10-K verificado">10-K ✓</span>';
+          html += '</div>';
+          var sub = (row.name || "") + (row.industry ? " · " + row.industry : "");
+          var tip = row.reason ? (sub + " — " + row.reason) : sub;
+          html += '<div class="text-secondary small text-truncate" title="' + tip.replace(/"/g, "&quot;") + '">' + sub + '</div>';
           return html;
         }
       },
-      { title: "Empresa", field: "name", minWidth: 190 },
       {
-        title: "Puerta DEEP", field: "gate", width: 158, hozAlign: "center",
+        title: "Puerta", field: "gate", width: 100, hozAlign: "center",
         formatter: function(cell) { return gateBadge(cell.getRow().getData()); }
       },
+      { title: "Comb.", headerTooltip: "Puntuación combinada", field: "combined", width: 72, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
+      { title: "Calidad", field: "quality", width: 70, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
+      { title: "Valor.", headerTooltip: "Puntuación de valoración", field: "valuation", width: 70, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
       {
-        title: "Acción disponible", field: "allowed_action", width: 205, headerSort: false,
+        title: "Acción", field: "allowed_action", width: 118, hozAlign: "right", headerSort: false,
         formatter: function(cell) {
           var row = cell.getRow().getData();
           var pairBusy = Boolean(ACTIVE_SCOPES["pair:" + row.cik + ":" + STRAT_ID]);
@@ -246,26 +272,15 @@
           }
           if (row.allowed_action === "run_technical") {
             var tu = '/technical?ticker=' + encodeURIComponent(row.ticker) + '&strategy=' + encodeURIComponent(STRAT_ID);
-            return '<a href="' + tu + '" class="btn btn-sm py-0 px-2 btn-outline-primary">Análisis técnico →</a>';
+            return '<a href="' + tu + '" class="btn btn-sm py-0 px-2 btn-outline-primary">Técnico →</a>';
           }
           if (row.deep_id) {
             var du = '/deep/' + row.deep_id;
             return '<a href="' + du + '" class="btn btn-sm py-0 px-2 btn-outline-secondary">Leer DEEP</a>';
           }
-          return '<span class="text-secondary small">Sin acción</span>';
+          return '<span class="text-secondary small">—</span>';
         }
-      },
-      { title: "Combinado", field: "combined", width: 118, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
-      { title: "Calidad", field: "quality", width: 96, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
-      { title: "Valoración", field: "valuation", width: 104, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
-      { title: "Industria", field: "industry", minWidth: 130 },
-      { title: "10-K", field: "ten_k_check", width: 102, formatter: function(c) {
-        var v = c.getValue();
-        if (!v || v === "None" || v === "null") return "<span class='text-secondary'>—</span>";
-        if (v === "MATCH") return "<span class='fed-pill fed-pill-green'>Coincide</span>";
-        return String(v);
-      } },
-      { title: "Motivo / Penalizaciones", field: "reason", minWidth: 180 }
+      }
     ]
   });
 

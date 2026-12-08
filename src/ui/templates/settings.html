@@ -131,8 +131,8 @@
             <input type="hidden" name="run_name" value="{{ r.run_name }}" />
             <input type="hidden" name="inline_banner" value="1" />
             <button type="submit" class="btn btn-sm btn-outline-primary w-100"
-                    {% if not llm_enabled %}disabled title="Activa el modo con LLM para lanzar la revisión de calidad con IA"{% endif %}>
-              Revisar calidad con IA{% if not llm_enabled %} (requiere LLM){% endif %}
+                    {% if not llm_enabled %}disabled title="Activa el modo con IA para lanzar la revisión de calidad con IA"{% endif %}>
+              Revisar calidad con IA{% if not llm_enabled %} (requiere IA){% endif %}
             </button>
           </form>
         </div>
@@ -210,7 +210,7 @@
             {% endif %}
             {% if s.key == 'deep_llm_mode' and s.value == 'none' %}
               <details class="mt-1 small">
-                <summary class="text-warning" style="cursor:pointer;">Qué no se detecta sin LLM</summary>
+                <summary class="text-warning" style="cursor:pointer;">Qué no se detecta sin IA</summary>
                 <ul class="text-secondary mt-1 mb-0 ps-3">{% for r in no_llm_blind_spots %}<li>{{ r }}</li>{% endfor %}</ul>
               </details>
             {% endif %}

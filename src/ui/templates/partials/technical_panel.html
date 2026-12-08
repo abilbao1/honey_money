@@ -11,13 +11,15 @@
   <div class="card-body">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
-        <h2 class="mb-0">{{ pl.ticker }} — {{ pl.company_name }}</h2>
+        {% if not embedded_in_360|default(False) %}
+          <h2 class="mb-0">{{ pl.ticker }} — {{ pl.company_name }}</h2>
+        {% endif %}
         <div class="text-secondary small">
-          Corte {{ pl.analysis_date }} · OHLCV al {{ pr.market_data_as_of }} ({{ pr.data_sources.ohlcv }}) · Estrategia {{ fc.strategy_id|strategy }}
+          Corte {{ pl.analysis_date }} · Datos de precio al {{ pr.market_data_as_of }} · Estrategia {{ fc.strategy_id|strategy }}
         </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        <span class="fed-pill fed-pill-{{ tech.labels.plan_color }}" style="font-size: 0.9rem; padding: 0.35rem 0.8rem;">
+        <span class="fed-pill fed-pill-{{ tech.labels.plan_color }}" style="font-size: 0.86rem; padding: 0.28rem 0.72rem;">
           {{ tech.labels.plan_status }}
         </span>
         {% if fc.get('analysis_mode') == 'mechanical' %}
@@ -25,7 +27,7 @@
         {% else %}
           <span class="fed-pill fed-pill-green">Base DEEP: Con IA</span>
         {% endif %}
-        <span class="fed-pill fed-pill-none">Fiabilidad del análisis técnico: {{ pl.technical_reliability|term_es }}</span>
+        <span class="fed-pill fed-pill-none">Fiabilidad técnica: {{ pl.technical_reliability|term_es }}</span>
       </div>
     </div>
 
@@ -141,9 +143,9 @@
       <h3 class="card-title m-0">Gráfico interactivo · {{ pl.ticker }} (velas diarias + techo de valoración DEEP)</h3>
     </div>
     <div class="d-flex flex-wrap gap-3 small">
-      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma20" checked /><span class="form-check-label" style="color:#f59e0b;">SMA 20</span></label>
-      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma50" checked /><span class="form-check-label" style="color:#3b82f6;">SMA 50</span></label>
-      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma200" checked /><span class="form-check-label" style="color:#a855f7;">SMA 200</span></label>
+      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma20" checked /><span class="form-check-label fw-semibold" style="color:var(--fed-amber);">SMA 20</span></label>
+      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma50" checked /><span class="form-check-label fw-semibold" style="color:var(--fed-blue);">SMA 50</span></label>
+      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma200" checked /><span class="form-check-label fw-semibold" style="color:#9333ea;">SMA 200</span></label>
     </div>
   </div>
   <div class="card-body p-2">

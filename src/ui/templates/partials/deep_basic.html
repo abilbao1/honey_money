@@ -2,7 +2,7 @@
 <div class="card mb-3">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div class="d-flex flex-wrap align-items-center gap-2">
-      <h3 class="card-title m-0">Análisis DEEP mecánico (sin LLM)</h3>
+      <h3 class="card-title m-0">Análisis DEEP mecánico (sin IA)</h3>
       <span class="fed-pill fed-pill-amber">Mecánico · fiabilidad baja</span>
     </div>
     <span class="text-secondary small">Corte {{ b.cutoff }}{% if b.facts_as_of %} · datos al {{ b.facts_as_of }}{% endif %} · análisis #{{ b.analysis_id }}</span>
@@ -11,7 +11,7 @@
     <div class="alert alert-warning py-2 px-3 small mb-3">
       Calculado 100 % en Python con datos SEC/XBRL y <strong>escenarios mecánicos por tasas base (P25/P50/P75) + probabilidades Opción A</strong>.
       Marcado como <strong>fiabilidad baja</strong> porque no lee documentos ni elabora tesis propia.
-      Para el análisis completo, activa el modo con LLM en <a href="/settings">Ajustes</a> y pulsa «Revisar DEEP».
+      Para el análisis completo, activa el modo con IA en <a href="/settings">Ajustes</a> y pulsa «Revisar DEEP».
       <details class="mt-1"><summary>Riesgos que el modo mecánico no puede ver</summary>
         <ul class="mb-0 ps-3">{% for r in no_llm_blind_spots %}<li>{{ r }}</li>{% endfor %}</ul>
       </details>
@@ -19,9 +19,9 @@
     {% set sup = (deep.superseded_llm if deep is defined and deep else None) or b.get('superseded_llm') %}
     {% if sup %}
       <div class="alert alert-info py-2 px-3 small mb-3">
-        <strong>Sustituye al análisis con LLM #{{ sup.analysis_id }} ({{ sup.cutoff }}) por nuevos resultados</strong>
+        <strong>Sustituye al análisis con IA #{{ sup.analysis_id }} ({{ sup.cutoff }}) por nuevos resultados</strong>
         (datos al {{ sup.facts_as_of or sup.cutoff }} → {{ b.facts_as_of or b.cutoff }}).
-        El análisis LLM anterior se conserva en el selector de versiones; activa el modo LLM para actualizar la tesis.
+        El análisis con IA anterior se conserva en el selector de versiones; activa el modo con IA para actualizar la tesis.
       </div>
     {% endif %}
     {% if b.changes %}
@@ -148,7 +148,7 @@
 
 {% if deep is defined and deep and deep.reviews %}
 <div class="card mb-3">
-  <div class="card-header"><h3 class="card-title">Seguimiento (<code>federales deep check</code>)</h3></div>
+  <div class="card-header"><h3 class="card-title">Historial de seguimiento</h3></div>
   <div class="card-body">
     <div class="d-flex flex-column gap-3">
       {% for rv in deep.reviews %}
@@ -159,7 +159,7 @@
             <span class="fed-pill fed-pill-{{ rv.alert_color }}">Nivel {{ rv.alert_level }} · {{ rv.alert_label }} ({{ rv.alert_cause }})</span>
             <span class="fed-pill {% if rv.mode == 'mechanical' %}fed-pill-amber{% else %}fed-pill-blue{% endif %}">{{ rv.mode_label }}</span>
             {% if rv.needs_llm_review %}
-              <span class="fed-pill fed-pill-red">Revisión pendiente: necesita LLM</span>
+              <span class="fed-pill fed-pill-red">Revisión pendiente: necesita IA</span>
             {% endif %}
           </div>
           <div class="text-secondary small num">

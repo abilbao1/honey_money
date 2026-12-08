@@ -5,37 +5,34 @@
 {% set pos = view.open_position %}
 {% set sz = view.position_sizing %}
 {% set dl = view.deep_live %}
+{% set orig_q = ('&from=' ~ origin_slug) if origin_slug else '' %}
 
-<!-- Unified 360° Header -->
+<!-- Light, Clean 360° Header (max 3 key pills) -->
 <div class="card mb-3">
   <div class="card-body py-3">
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
-      <div>
+      <div class="min-w-0">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-          <h1 class="m-0">{{ view.ticker }} — {{ comp.name }}</h1>
+          <h1 class="m-0" title="CIK {{ view.cik }}">{{ view.ticker }} — {{ comp.name }}</h1>
           {% if pos %}
-            <span class="fed-pill fed-pill-green">En Portfolio</span>
-          {% endif %}
-          {% if view.watchlist_item %}
+            <span class="fed-pill fed-pill-green">En Cartera</span>
+          {% elif view.watchlist_item %}
             <span class="fed-pill fed-pill-blue">En Watchlist</span>
           {% endif %}
           {% if view.pending_triggers %}
-            <span class="fed-pill fed-pill-red">A la espera de revisión DEEP ({{ view.pending_triggers|length }})</span>
+            <span class="fed-pill fed-pill-red">Revisar DEEP ({{ view.pending_triggers|length }})</span>
+          {% elif view.needs_llm_review and not llm_enabled %}
+            <span class="fed-pill fed-pill-amber">Revisión pendiente (requiere IA)</span>
           {% endif %}
-          {% if view.needs_llm_review and not llm_enabled %}
-            <span class="fed-pill fed-pill-amber">Revisión pendiente: necesita LLM</span>
-          {% endif %}
-          {% if view.deep_view %}
-            <span class="fed-pill {% if view.deep_view.is_mechanical %}fed-pill-amber{% else %}fed-pill-blue{% endif %}">
-              {{ 'Mecánico · fiabilidad baja' if view.deep_view.is_mechanical else 'DEEP con LLM' }}
-            </span>
+          {% if view.deep_view and view.deep_view.is_mechanical %}
+            <span class="fed-pill fed-pill-amber">Mecánico · fiabilidad baja</span>
           {% endif %}
         </div>
-        <div class="text-secondary small d-flex flex-wrap gap-3">
-          <span>CIK <code>{{ view.cik }}</code></span>
+        <div class="text-secondary small d-flex flex-wrap gap-2">
           <span>{{ comp.industry_ff12|sector }} · {{ comp.industry_ff48|industry }}</span>
           {% if view.price_usd is not none %}
-            <span class="num">Precio hoy: <strong>{{ view.price_usd|usd(2) }}</strong>{% if view.price_date %} ({{ view.price_date }}){% endif %}</span>
+            <span>·</span>
+            <span class="num">Precio hoy: <strong class="text-body">{{ view.price_usd|usd(2) }}</strong>{% if view.price_date %} ({{ view.price_date }}){% endif %}</span>
           {% endif %}
         </div>
       </div>
@@ -43,9 +40,6 @@
       {% set ps = view.pair_state %}
       {% set pair_busy = active_scopes.get('pair:' ~ view.cik ~ ':' ~ view.selected_strategy) %}
       <div class="d-flex flex-wrap align-items-center gap-2">
-        {% if ps %}
-          <span class="fed-pill fed-pill-{{ ps.stage_color }}">{{ ps.stage_label }}</span>
-        {% endif %}
         {% if ps and ps.can_rerun_deep %}
         <form hx-post="/jobs/run" hx-target="#c360-job-banner" hx-swap="innerHTML" class="d-inline">
           <input type="hidden" name="action" value="deep_review" />
@@ -61,19 +55,19 @@
         </form>
         {% endif %}
         {% if pos or (ps and ps.is_investable) or view.selected_strategy in ('EXTERNAL', 'UNASSIGNED') %}
-          <a href="/portfolio?prefill_ticker={{ view.ticker }}&prefill_strategy={{ pos.strategy_id if pos else view.selected_strategy }}" class="btn btn-sm btn-outline-primary">Registrar operación</a>
+          <a href="/portfolio?tab=posiciones&prefill_ticker={{ view.ticker }}&prefill_strategy={{ pos.strategy_id if pos else view.selected_strategy }}#trade-panel" class="btn btn-sm btn-outline-primary">Registrar operación</a>
         {% endif %}
-        <a href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario" class="btn btn-sm btn-outline-secondary">+ Nota</a>
+        <a href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario{{ orig_q }}" class="btn btn-sm btn-outline-secondary">+ Nota</a>
       </div>
     </div>
 
     <!-- Multi-Strategy Selector (when company has analysis/tracking in >1 strategy) -->
     {% if view.available_strategies|length > 1 %}
-    <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top small">
-      <span class="text-secondary fw-semibold">Estrategias de {{ view.ticker }}:</span>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top small">
+      <span class="text-secondary fw-semibold">Estrategias:</span>
       {% for st in view.available_strategies %}
-        <a href="/company/{{ view.ticker }}?strategy={{ st.strategy_id }}&tab={{ view.active_tab }}"
-           class="btn btn-sm {% if st.is_selected %}btn-primary{% else %}btn-outline-secondary{% endif %} d-flex align-items-center gap-1">
+        <a href="/company/{{ view.ticker }}?strategy={{ st.strategy_id }}&tab={{ view.active_tab }}{{ orig_q }}"
+           class="btn btn-sm {% if st.is_selected %}btn-primary{% else %}btn-outline-secondary{% endif %} d-flex align-items-center gap-1 py-0">
           <span>{{ st.label }}</span>
           {% if st.is_portfolio_strategy %}
             <span class="badge bg-green text-white ms-1">Tu posición</span>
@@ -83,7 +77,7 @@
     </div>
     {% elif view.selected_strategy != 'UNASSIGNED' %}
     <div class="mt-2 small text-secondary">
-      Estrategia activa: <span class="badge bg-blue-lt text-blue">{{ view.selected_strategy_label }}</span>
+      Estrategia: <span class="badge bg-blue-lt text-blue">{{ view.selected_strategy_label }}</span>
       {% if view.portfolio_strategy == view.selected_strategy %}
         <span class="badge bg-green-lt text-green ms-1">Asignada a tu posición en cartera</span>
       {% endif %}
@@ -99,40 +93,40 @@
 
 <div id="c360-job-banner" class="mb-2"></div>
 
-<!-- 6 Internal Tabs Navigation (DEEP before Seguimiento) -->
+<!-- 6 Short Clean Tabs (never clip Diario at 1024px or 1440px) -->
 <nav class="hm-tabs" role="tablist" aria-label="Secciones de {{ view.ticker }}">
   <a class="hm-tab {% if view.active_tab == 'resumen' %}active{% endif %}"
-     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=resumen"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=resumen{{ orig_q }}"
      role="tab" aria-selected="{{ 'true' if view.active_tab == 'resumen' else 'false' }}">
-    1. Resumen
+    Resumen
   </a>
   <a class="hm-tab {% if view.active_tab == 'deep' %}active{% endif %}"
-     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=deep"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=deep{{ orig_q }}"
      role="tab" aria-selected="{{ 'true' if view.active_tab == 'deep' else 'false' }}">
-    2. DEEP (10 preg.)
+    DEEP
     {% if view.deep_view %}<span class="hm-tab-count">#{{ view.deep_view.id }}</span>{% endif %}
   </a>
   <a class="hm-tab {% if view.active_tab == 'seguimiento' %}active{% endif %}"
-     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=seguimiento"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=seguimiento{{ orig_q }}"
      role="tab" aria-selected="{{ 'true' if view.active_tab == 'seguimiento' else 'false' }}">
-    3. Seguimiento
+    Seguimiento
     {% if view.tracking.specific_rules %}<span class="hm-tab-count">{{ view.tracking.specific_rules|length }}</span>{% endif %}
   </a>
   <a class="hm-tab {% if view.active_tab == 'tecnico' %}active{% endif %}"
-     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=tecnico"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=tecnico{{ orig_q }}"
      role="tab" aria-selected="{{ 'true' if view.active_tab == 'tecnico' else 'false' }}">
-    4. Técnico
+    Técnico
   </a>
   <a class="hm-tab {% if view.active_tab == 'novedades' %}active{% endif %}"
-     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=novedades"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=novedades{{ orig_q }}"
      role="tab" aria-selected="{{ 'true' if view.active_tab == 'novedades' else 'false' }}">
-    5. Novedades y SEC
+    Novedades
     {% if view.pending_triggers %}<span class="hm-tab-count" style="background:var(--fed-red-bg);color:var(--fed-red);">{{ view.pending_triggers|length }}</span>{% endif %}
   </a>
   <a class="hm-tab {% if view.active_tab == 'diario' %}active{% endif %}"
-     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario{{ orig_q }}"
      role="tab" aria-selected="{{ 'true' if view.active_tab == 'diario' else 'false' }}">
-    6. Diario
+    Diario
     {% if view.timeline %}<span class="hm-tab-count">{{ view.timeline|length }}</span>{% endif %}
   </a>
 </nav>
@@ -627,6 +621,7 @@
     </div>
     {% endif %}
     {% set deep = view.deep_view %}
+    {% set embedded_in_360 = True %}
     {% if view.deep_view.is_mechanical and view.deep_view.basic %}
       {% set b = view.deep_view.basic %}
       {% include "partials/deep_basic.html" %}
@@ -668,6 +663,7 @@
     <div class="alert alert-info">Análisis técnico no disponible: faltan escenarios de valoración utilizables.</div>
   {% elif view.tech_panel.available %}
     {% set tech = view.tech_panel %}
+    {% set embedded_in_360 = True %}
     {% include "partials/technical_panel.html" %}
   {% else %}
     <div class="card"><div class="card-body text-secondary">
@@ -689,22 +685,7 @@
 {% endblock %}
 
 {% block scripts %}
-{% if view.active_tab == 'resumen' %}
-<script>
-(function() {
-  var sel = document.getElementById("c360-trade-type");
-  var wrap = document.getElementById("c360-exit-reason-wrap");
-  var exitSel = document.getElementById("c360-exit-reason");
-  function sync() {
-    if (!sel || !wrap) return;
-    var isSell = sel.value === "SELL";
-    wrap.style.display = isSell ? "" : "none";
-    if (exitSel) exitSel.required = isSell;
-  }
-  if (sel) { sel.addEventListener("change", sync); sync(); }
-})();
-</script>
-{% elif view.active_tab == 'deep' and view.deep_view and not view.deep_view.is_mechanical %}
+{% if view.active_tab == 'deep' and view.deep_view and not view.deep_view.is_mechanical %}
   {% set deep = view.deep_view %}
   {% include "partials/deep_charts_js.html" %}
 {% elif view.active_tab == 'tecnico' and view.tech_panel.available %}

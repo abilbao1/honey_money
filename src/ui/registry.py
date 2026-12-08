@@ -24,36 +24,35 @@ class NavModule:
 
 
 MODULES: Tuple[NavModule, ...] = (
-    # Block 1: Overview
+    # Block 1: Overview & Market
     NavModule(
         slug="dashboard",
         title="Panel de inicio",
         short_title="Inicio",
-        block="Visión general",
+        block="Inicio y mercado",
         url="/",
         icon="home",
         status="ready",
         phase="Activa",
         summary="Resumen ejecutivo del clima macro, alertas de seguimiento DEEP, oportunidades técnicas y tareas en curso.",
     ),
-    # Block 2: Market Context
     NavModule(
         slug="macro",
         title="Macro y clima de mercado",
         short_title="Macro",
-        block="Contexto de mercado",
+        block="Inicio y mercado",
         url="/macro",
         icon="world",
         status="ready",
         phase="Fase 2",
         summary="Las 5 variables diarias sin retardo (tipos 10A/real, crédito HY/BBB, curva, VIX/VIX3M y SPY), orientación para dinero nuevo y aviso táctico.",
     ),
-    # Block 3: Company Search & Analysis
+    # Block 2: Company Search & Analysis
     NavModule(
         slug="fast",
         title="FAST · Filtro y puntuación",
         short_title="FAST",
-        block="Búsqueda de empresas",
+        block="Análisis",
         url="/fast",
         icon="filter",
         status="ready",
@@ -64,7 +63,7 @@ MODULES: Tuple[NavModule, ...] = (
         slug="deep",
         title="DEEP · Análisis fundamental",
         short_title="DEEP",
-        block="Búsqueda de empresas",
+        block="Análisis",
         url="/deep",
         icon="microscope",
         status="ready",
@@ -75,19 +74,19 @@ MODULES: Tuple[NavModule, ...] = (
         slug="technical",
         title="Análisis técnico y entrada",
         short_title="Técnico",
-        block="Búsqueda de empresas",
+        block="Análisis",
         url="/technical",
         icon="chart-candle",
         status="ready",
         phase="Fase 2",
         summary="Gráficos interactivos con soportes, techo de valoración DEEP, rango atractivo, régimen de tendencia y plan de entrada por tramos.",
     ),
-    # Block 4: Portfolio, Watchlist & Journal (Phase 3 / 5)
+    # Block 3: Portfolio, Watchlist, Journal & News
     NavModule(
         slug="watchlist",
         title="Watchlist · Lista de seguimiento",
         short_title="Watchlist",
-        block="Seguimiento y cartera",
+        block="Cartera y seguimiento",
         url="/watchlist",
         icon="eye",
         status="ready",
@@ -96,54 +95,43 @@ MODULES: Tuple[NavModule, ...] = (
     ),
     NavModule(
         slug="portfolio",
-        title="Portfolio · Cartera",
-        short_title="Portfolio",
-        block="Seguimiento y cartera",
+        title="Cartera",
+        short_title="Cartera",
+        block="Cartera y seguimiento",
         url="/portfolio",
         icon="briefcase",
         status="ready",
         phase="Fase 3",
-        summary="Posiciones reales en acciones estadounidenses con rentabilidad EUR/USD (empresa + dividendos + divisa), TWR vs S&P 500, MWR/TIR, rentabilidad esperada hoy, riesgos y coste de oportunidad.",
-    ),
-    NavModule(
-        slug="allocate",
-        title="Asistente de dinero nuevo",
-        short_title="Dinero nuevo",
-        block="Seguimiento y cartera",
-        url="/allocate",
-        icon="coins",
-        status="ready",
-        phase="Fase 5",
-        summary="Cruce determinista de Macro, Portfolio, Watchlist, DEEP y Técnico para asignar aportaciones nuevas sin inventar porcentajes de liquidez.",
+        summary="Posiciones reales en acciones estadounidenses, rentabilidad frente al S&P 500, riesgos, coste de oportunidad y asistente de dinero nuevo.",
     ),
     NavModule(
         slug="journal",
         title="Diario de inversión",
         short_title="Diario",
-        block="Seguimiento y cartera",
+        block="Cartera y seguimiento",
         url="/journal",
         icon="book",
         status="ready",
         phase="Fase 5",
-        summary="Registro automático de cada decisión: foto congelada de tesis al comprar, motivos estructurados al vender, notas fechadas y evaluación post-venta frente al S&P 500.",
+        summary="Registro automático de cada decisión: foto congelada de tesis al entrar, motivos estructurados al salir, notas fechadas y evaluación post-venta frente al S&P 500.",
     ),
-    # Block 5: Future Phases & Settings
     NavModule(
         slug="news",
-        title="Noticias, eventos y calendario",
+        title="Noticias y calendario",
         short_title="Noticias y calendario",
-        block="Evolución y control",
+        block="Cartera y seguimiento",
         url="/news",
         icon="calendar",
         status="ready",
         phase="Fase 4",
-        summary="Disparadores SEC/Insiders/Noticias como contexto, «Revisar DEEP» diferencial y calendario unificado de resultados, ex-dividendos e hitos.",
+        summary="Titulares filtrados como contexto y calendario unificado de resultados, ex-dividendos e hitos DEEP.",
     ),
+    # Block 4: Track record & Settings
     NavModule(
         slug="track-record",
         title="Registro del motor",
         short_title="Registro del motor",
-        block="Evolución y control",
+        block="Control",
         url="/track-record",
         icon="trophy",
         status="ready",
@@ -154,7 +142,7 @@ MODULES: Tuple[NavModule, ...] = (
         slug="settings",
         title="Ajustes",
         short_title="Ajustes",
-        block="Evolución y control",
+        block="Control",
         url="/settings",
         icon="settings",
         status="ready",
@@ -164,11 +152,10 @@ MODULES: Tuple[NavModule, ...] = (
 )
 
 BLOCK_ORDER: Tuple[str, ...] = (
-    "Visión general",
-    "Contexto de mercado",
-    "Búsqueda de empresas",
-    "Seguimiento y cartera",
-    "Evolución y control",
+    "Inicio y mercado",
+    "Análisis",
+    "Cartera y seguimiento",
+    "Control",
 )
 
 

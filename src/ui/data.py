@@ -5,6 +5,7 @@ helpers without duplicating any financial or strategy calculation.
 """
 import csv
 from datetime import date, timedelta
+import html
 import json
 import os
 from pathlib import Path
@@ -1175,43 +1176,58 @@ def load_technical_view(ticker: Optional[str] = None, strategy_id: Optional[str]
         from src.portfolio.market import fetch_market_batch
 
         today = date.today().isoformat()
-        ticker_selected = selected["ticker"]
-        prices = fetch_market_batch([ticker_selected], today, online=False).get(ticker_selected)
-        price = float(prices["close"].iloc[-1]) if prices is not None and not prices.empty else None
-        # Compute real live portfolio weight & target weight when the user holds this CIK
-        pf_weight = None
-        target_weight = None
+        all_tickers = sorted({p["ticker"] for p in plans if p.get("ticker")})
+        mkt_batch = fetch_market_batch(all_tickers, today, online=False) if all_tickers else {}
+        pf_by_cik: Dict[str, Dict[str, Any]] = {}
+        wl_by_pair: Dict[Tuple[str, str], Dict[str, Any]] = {}
         try:
             pf_view, wl_view, _ = _load_portfolio_and_watchlist(as_of=today)
-            open_match = next(
-                (p for p in (pf_view.get("open_positions") or []) if p["cik"] == selected["cik"]),
-                None,
-            )
-            if open_match is not None:
-                pf_weight = open_match.get("weight")
-                target_weight = open_match.get("effective_target_weight")
-            else:
-                wl_match = next(
-                    (
-                        w for w in (wl_view.get("active") or [])
-                        if w["cik"] == selected["cik"] and w["strategy_id"] == selected["strategy_id"]
-                    ),
-                    None,
-                )
-                if wl_match is not None:
-                    target_weight = wl_match.get("effective_target_weight")
+            for pos_item in (pf_view.get("open_positions") or []):
+                pf_by_cik[pos_item["cik"]] = pos_item
+            for wl_item in (wl_view.get("active") or []):
+                wl_by_pair[(wl_item["cik"], wl_item["strategy_id"])] = wl_item
         except Exception:
             pass
 
-        live = recompute_live_technical_plan(
-            conn,
-            selected["cik"],
-            selected["strategy_id"],
-            today,
-            current_price_usd=price,
-            portfolio_weight=pf_weight,
-            target_position_weight=target_weight,
-        )
+        def _live_for_plan(plan_meta: Dict[str, Any]) -> Dict[str, Any]:
+            tk_p = plan_meta["ticker"]
+            df_p = mkt_batch.get(tk_p)
+            px_p = float(df_p["close"].iloc[-1]) if df_p is not None and not df_p.empty else None
+            pf_m = pf_by_cik.get(plan_meta["cik"])
+            if pf_m is not None:
+                pw = pf_m.get("weight")
+                tw = pf_m.get("effective_target_weight")
+            else:
+                wl_m = wl_by_pair.get((plan_meta["cik"], plan_meta["strategy_id"]))
+                pw = None
+                tw = wl_m.get("effective_target_weight") if wl_m is not None else None
+            return recompute_live_technical_plan(
+                conn,
+                plan_meta["cik"],
+                plan_meta["strategy_id"],
+                today,
+                current_price_usd=px_p,
+                portfolio_weight=pw,
+                target_position_weight=tw,
+            )
+
+        selected_live_res: Optional[Dict[str, Any]] = None
+        for p in plans:
+            try:
+                lv = _live_for_plan(p)
+                if lv.get("available") and lv.get("plan"):
+                    st_live = lv["plan"].get("plan_status") or p.get("plan_status")
+                    p["plan_status"] = st_live
+                    p["status_color"] = _status_badge_color(st_live)
+                    p["plan_status_es"] = TR.STATUS_ES.get(st_live, st_live)
+                else:
+                    p["plan_status_es"] = TR.STATUS_ES.get(p.get("plan_status"), p.get("plan_status") or "")
+                if p["id"] == selected["id"]:
+                    selected_live_res = lv
+            except Exception:
+                p["plan_status_es"] = TR.STATUS_ES.get(p.get("plan_status"), p.get("plan_status") or "")
+
+        live = selected_live_res if selected_live_res is not None else _live_for_plan(selected)
         plan = live["plan"] if live["available"] else json.loads(row["plan_json"])
         profile = live["profile"] if live["available"] else json.loads(row["profile_json"])
         explain = json.loads(row["explain_json"]) if row["explain_json"] else None
@@ -1298,7 +1314,7 @@ def load_watchlist_view() -> Dict[str, Any]:
     from src import state as st
     from src.portfolio.config import load as load_pf_cfg
 
-    _, wl, last_update = _load_portfolio_and_watchlist()
+    pf, wl, last_update = _load_portfolio_and_watchlist()
     macro = load_macro_view(years=1)
     cfg = load_pf_cfg()
     eligible_options: List[Dict[str, Any]] = []
@@ -1306,9 +1322,11 @@ def load_watchlist_view() -> Dict[str, Any]:
     if conn is not None:
         try:
             active_keys = {(w["cik"], w["strategy_id"]) for w in (wl.get("active") or [])}
+            open_pf_keys = {(p["cik"], p["strategy_id"]) for p in (pf.get("open_positions") or [])}
+            excluded_keys = active_keys | open_pf_keys
             eligible_options = [
                 e for e in st.list_watchlist_eligible_pairs(conn)
-                if (e["cik"], e["strategy_id"]) not in active_keys
+                if (e["cik"], e["strategy_id"]) not in excluded_keys
             ]
         finally:
             conn.close()
@@ -1724,10 +1742,14 @@ def load_company_360_view(
                 (cik,),
             ).fetchall()
         ]
-        news_rows = [
-            nr for nr in raw_news_rows
-            if is_relevant_company_news(nr.get("headline", ""), nr.get("summary", ""), ticker, comp.get("name"))
-        ][:20]
+        news_rows = []
+        for nr in raw_news_rows:
+            if is_relevant_company_news(nr.get("headline", ""), nr.get("summary", ""), ticker, comp.get("name")):
+                nr["headline"] = html.unescape(str(nr.get("headline") or ""))
+                nr["summary"] = html.unescape(str(nr.get("summary") or ""))
+                news_rows.append(nr)
+                if len(news_rows) >= 20:
+                    break
         cal_end = (date.fromisoformat(today_iso) + timedelta(days=180)).isoformat()
         cal_rows = [
             dict(r) for r in conn.execute(
@@ -2123,9 +2145,9 @@ def load_deep_diff_view(new_analysis_id: int, prev_analysis_id: Optional[int] = 
 
 _CAL_COLORS = {
     "earnings": "#2563eb",
-    "ex_dividend": "#16a34a",
-    "dividend_pay": "#0d9488",
-    "milestone": "#d97706",
+    "ex_dividend": "#166534",
+    "dividend_pay": "#0f766e",
+    "milestone": "#8c5608",
 }
 
 _CAL_KIND_ES = {
@@ -2134,6 +2156,54 @@ _CAL_KIND_ES = {
     "dividend_pay": "Pago dividendo",
     "milestone": "Hito DEEP",
 }
+
+_CAL_SHORT_ES = {
+    "earnings": "Resultados",
+    "ex_dividend": "Ex-div.",
+    "dividend_pay": "Pago div.",
+    "milestone": "Hito DEEP",
+}
+
+
+def search_company_token(query: str) -> Optional[str]:
+    """Resolves a free-text search (ticker, CIK, or partial company name) into a valid US ticker/CIK."""
+    raw = str(query or "").strip()
+    if not raw:
+        return None
+    up = raw.upper()
+    conn = _connect_if_exists()
+    if conn is not None:
+        try:
+            # 1. Exact ticker or exact/zero-padded CIK in SQLite
+            row = conn.execute(
+                "SELECT ticker, cik FROM company WHERE UPPER(ticker)=? OR cik=? LIMIT 1",
+                (up, up.zfill(10) if up.isdigit() else up),
+            ).fetchone()
+            if row:
+                return (row["ticker"] or row["cik"]).upper()
+            # 2. Partial company name match in SQLite (prefer companies with DEEP/portfolio/watchlist)
+            like = f"%{raw.lower()}%"
+            name_row = conn.execute(
+                "SELECT c.ticker, c.cik FROM company c "
+                "LEFT JOIN portfolio_position p ON p.cik = c.cik AND p.status = 'open' "
+                "LEFT JOIN watchlist_item w ON w.cik = c.cik AND w.status = 'active' "
+                "WHERE LOWER(c.name) LIKE ? OR LOWER(c.ticker) LIKE ? "
+                "ORDER BY (p.id IS NOT NULL) DESC, (w.id IS NOT NULL) DESC, LENGTH(c.name) ASC LIMIT 1",
+                (like, like),
+            ).fetchone()
+            if name_row:
+                return (name_row["ticker"] or name_row["cik"]).upper()
+            # 3. Fallback to US SEC universe resolver (handles valid US tickers not yet imported)
+            from src.portfolio.market import resolve_us_company
+
+            try:
+                comp = resolve_us_company(conn, up)
+                return (comp.get("ticker") or comp.get("cik") or up).upper()
+            except Exception:
+                return None
+        finally:
+            conn.close()
+    return None
 
 
 def calendar_events_for_fullcalendar(
@@ -2154,9 +2224,10 @@ def calendar_events_for_fullcalendar(
             col = _CAL_COLORS.get(r["event_type"], "#475569")
             est = r["status"] != "confirmed"
             prefix = "~ " if est else ""
+            short_kind = _CAL_SHORT_ES.get(r["event_type"], r["title"])
             fc.append({
                 "id": str(r["id"]),
-                "title": f"{prefix}{r['title']}",
+                "title": f"{prefix}{r['ticker']} · {short_kind}",
                 "start": r["event_date"],
                 "allDay": True,
                 "url": r["url"],
@@ -2165,6 +2236,7 @@ def calendar_events_for_fullcalendar(
                 "classNames": ["fc-ev-estimated"] if est else [],
                 "extendedProps": {
                     "ticker": r["ticker"],
+                    "full_title": r["title"],
                     "kind_es": _CAL_KIND_ES.get(r["event_type"], r["event_type"]),
                     "event_type": r["event_type"],
                     "status": r["status"],

@@ -86,7 +86,7 @@
       </div>
       {% else %}
       <div class="card-body small text-secondary">
-        Sin titulares recientes guardados para {{ view.ticker }}. Pulsa <strong>Actualizar</strong> en la Portada o en <a href="/news">Noticias y calendario</a>.
+        Sin titulares recientes guardados para {{ view.ticker }}. Pulsa <strong>Actualizar todo</strong> en <a href="/">Inicio</a>.
       </div>
       {% endif %}
     </div>
@@ -97,7 +97,7 @@
     <div class="card mb-3">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title m-0">Próximas fechas ({{ view.calendar|length }})</h3>
-        <a href="/news" class="btn btn-sm btn-outline-secondary">Calendario global →</a>
+        <a href="/news?tab=calendario" class="btn btn-sm btn-outline-secondary">Calendario global →</a>
       </div>
       {% if view.calendar %}
       <div class="list-group list-group-flush">

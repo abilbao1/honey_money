@@ -98,6 +98,20 @@ def _kill_process_tree(proc: subprocess.Popen) -> None:
         pass
 
 
+def _extract_error_summary(logs: List[str]) -> str:
+    """Returns the last meaningful error line from a failed job's log output."""
+    for raw in reversed(logs or []):
+        line = str(raw or "").strip()
+        if not line:
+            continue
+        if line.startswith("---") or line.startswith("Traceback") or line.startswith('File "'):
+            continue
+        if len(line) > 220:
+            return line[:217] + "…"
+        return line
+    return ""
+
+
 @dataclass
 class Job:
     id: str
@@ -133,6 +147,7 @@ class Job:
             "return_code": self.return_code,
             "result_url": self.result_url,
             "logs": list(self.logs),
+            "error_summary": _extract_error_summary(list(self.logs)) if self.status == "error" else "",
         }
 
 
@@ -453,8 +468,10 @@ class JobManager:
                     "SELECT * FROM background_task ORDER BY started_at DESC LIMIT ?",
                     (limit,),
                 ).fetchall()
-                return [
-                    {
+                out_rows = []
+                for r in rows:
+                    log_lines = (r["log_text"] or "").splitlines() if r["log_text"] else []
+                    out_rows.append({
                         "id": r["id"],
                         "action": r["action"],
                         "scope_key": r["scope_key"],
@@ -468,10 +485,10 @@ class JobManager:
                         "finished_at": _hhmmss(r["finished_at"]) if r["finished_at"] else None,
                         "return_code": r["return_code"],
                         "result_url": r["result_url"] or "",
-                        "logs": (r["log_text"] or "").splitlines() if r["log_text"] else [],
-                    }
-                    for r in rows
-                ]
+                        "logs": log_lines,
+                        "error_summary": _extract_error_summary(log_lines) if r["status"] == "error" else "",
+                    })
+                return out_rows
             finally:
                 conn.close()
         except Exception:
