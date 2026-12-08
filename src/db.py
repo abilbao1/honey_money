@@ -1342,6 +1342,13 @@ def stored_path(path: Any) -> str:
         return str(p)
 
 
+def _looks_absolute(raw: str) -> bool:
+    if Path(raw).is_absolute():
+        return True
+    # Recognize Windows drive / UNC paths even when resolved on Linux or macOS
+    return (len(raw) >= 3 and raw[0].isalpha() and raw[1] == ":" and raw[2] in ("\\", "/")) or raw.startswith("\\\\")
+
+
 def resolve_path(stored: Optional[str]) -> Path:
     """The real path of a value stored with `stored_path`.
 
@@ -1350,7 +1357,7 @@ def resolve_path(stored: Optional[str]) -> Path:
     """
     raw = str(stored or "").strip()
     p = Path(raw)
-    if not p.is_absolute():
+    if not _looks_absolute(raw):
         return settings.DATA_DIR / p
     if p.exists():
         return p
