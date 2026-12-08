@@ -35,3 +35,7 @@ build/
 dist/
 .coverage
 htmlcov/
+
+# Local AI-assistant instructions (kept out of the public repo)
+AGENTS.md
+CLAUDE.md
