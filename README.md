@@ -92,7 +92,7 @@ Honey Money no requiere ningún servicio de pago. Todas las claves opcionales se
 | **Twelve Data** | `TWELVE_DATA_API_KEY` *(plan gratuito opcional)* | Histórico diario OHLCV para Análisis técnico | Respaldo automático con Yahoo Finance |
 | **Massive** *(antes Polygon.io)* | `MASSIVE_API_KEY` *(plan gratuito opcional)* | Acelera el cierre diario de todo el mercado EE. UU. en 1 petición/sesión | Respaldo automático con caché incremental de Yahoo Finance |
 | **Modo mecánico (sin LLM)** | **Ninguno** (opción en Ajustes) | Escenarios DEEP por tasas base y seguimiento numérico en Python | Marcado como «fiabilidad baja»; sin lectura cualitativa de informes |
-| **Asistente LLM por suscripción** | **Codex**, **Antigravity** o **Claude Code** instalados | Lectura documental de 10-K/10-Q/8-K, tesis/antítesis y notas en español llano | La app usa una cola local + skill `deep-llm` y limpia variables de API para no consumir tokens de pago |
+| **Asistente LLM por suscripción** | **Codex**, **Antigravity** o **Claude Code** instalados | Lectura documental de 10-K/10-Q/8-K, tesis/antítesis y notas en español llano | La app deja las peticiones en una cola local y limpia variables de API para no consumir tokens de pago |
 
 ---
 

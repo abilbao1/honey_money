@@ -107,7 +107,7 @@ def main(argv=None) -> int:
     p_macro = sub.add_parser("macro", help="Market climate, multi-strategy context and tracked companies update.")
     p_macro.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
     p_macro.add_argument("--offline", action="store_true", help="Read only from local cache (no network).")
-    p_macro.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM commentary + Finnhub general headlines (via deep-llm skill or API).")
+    p_macro.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM commentary + Finnhub general headlines (via the subscription assistant).")
     p_macro.add_argument("--include-tracked", action="store_true", help="Also update tracked companies (Portfolio + Watchlist) and classify price-only vs DEEP review.")
 
     p_tech = sub.add_parser("technical", help="Technical profile and valuation-constrained entry plan (DEEP + macro + OHLCV).")
@@ -115,7 +115,7 @@ def main(argv=None) -> int:
     p_tech.add_argument("--strategy", help="Optional strategy filter (e.g. VALUE_INVESTING).")
     p_tech.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
     p_tech.add_argument("--offline", action="store_true", help="Read only from local cache (no network).")
-    p_tech.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM execution guidance (via deep-llm skill or API).")
+    p_tech.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM execution guidance (via the subscription assistant).")
     p_tech.add_argument("--position-pct", type=float, default=0.0, help="Current position fill as fraction 0.0–1.0 (default: 0.0).")
 
     p_ui = sub.add_parser("ui", help="Launch the local web interface (HTTP by default, optional HTTPS).")
@@ -302,7 +302,7 @@ def _deep(args, parser) -> None:
                   f"({ass['alert_cause']}) | {ass['reason']} | camino/señales: {head}")
         n = llm.pending() if llm.is_llm_enabled() else 0
         if n:
-            print(f"{n} petición(es) de revisión esperan respuesta en {llm.queue_dir()} (skill deep-llm); después vuelve a lanzar `deep check`.")
+            print(f"{n} petición(es) de revisión esperan respuesta en {llm.queue_dir()} (las contesta el asistente LLM elegido en Ajustes); después vuelve a lanzar `deep check`.")
         return
     if args.action == "resume":
         res = deep_run.resume(online=not args.offline)
@@ -385,7 +385,7 @@ def _macro(args) -> None:
     if snap.get("explain_status") == "waiting":
         print(
             f"Petición de explicación macro esperando respuesta en {deep_llm.queue_dir()} "
-            f"(skill deep-llm · clave {snap.get('explain_queue_key')}); después vuelve a lanzar `honey_money macro --cutoff {snap['cutoff']} --explain --offline`."
+            f"(asistente LLM · clave {snap.get('explain_queue_key')}); después vuelve a lanzar `honey_money macro --cutoff {snap['cutoff']} --explain --offline`."
         )
     elif snap.get("explain_status") == "invalid":
         print("La explicación LLM no pasó la validación y no se publicó:", "; ".join(snap.get("explain_errors") or []))
@@ -435,7 +435,7 @@ def _technical(args) -> List[str]:
     if waiting:
         print(
             f"{waiting} petición(es) técnicas esperando respuesta en {deep_llm.queue_dir()} "
-            "(skill deep-llm); después vuelve a lanzar `honey_money technical ... --explain --offline`."
+            "(las contesta el asistente LLM elegido en Ajustes); después vuelve a lanzar `honey_money technical ... --explain --offline`."
         )
     return [r["ticker"] for r in rows if r["status"] not in ("ok", "vetoed")]
 
@@ -636,7 +636,7 @@ def _health(args) -> None:
     rep = health.report(conn, args.run_dir)
     result = health.review(conn, rep, force=args.review)
     if result["status"] == "waiting":
-        print(f"LLM review waiting for the skill deep-llm: {result['detail']}; run again afterwards.")
+        print(f"LLM review waiting for the assistant LLM: {result['detail']}; run again afterwards.")
     elif result["status"] in ("skipped", "rejected"):
         print(f"LLM review {result['status']}: {result['detail']}")
     text = health.render(rep, result if result["status"] == "done" else None)

@@ -1,10 +1,4 @@
----
-name: deep-llm
-description: Answers the pending LLM requests of DEEP (Honey Money) written to data/deep/queue/*.request.json — document readings, news tone, theses, antitheses and the text of the page — playing the role of the configured LLM. Use after `honey_money deep` reports requests waiting for the skill deep-llm.
-context: fork
----
-
-# deep-llm: contestar la cola de peticiones de DEEP
+# Instrucciones para contestar la cola de peticiones de DEEP
 
 DEEP (`honey_money deep`) no llama al LLM directamente cuando `DEEP_LLM_BACKEND=skill` (el valor por defecto). Deja cada petición en `data/deep/queue/<key>.request.json` y sigue. Tu trabajo es hacer exactamente lo que haría el modelo configurado: leer cada petición y escribir su respuesta. Python valida después las respuestas (citas literales, fechas, cifras, marcadores, palabras prohibidas); si fallan, vuelve a preguntar.
 

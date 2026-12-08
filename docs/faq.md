@@ -24,7 +24,7 @@ Porque toda la capa fundamental se apoya en **SEC EDGAR** (`companyfacts.zip` y 
 No. Honey Money **no usa APIs de pago** y puedes elegir en **Ajustes** entre dos formas de trabajar:
 
 1. **Modo mecánico (sin LLM):** 100 % gratuito y determinista en Python. Calcula filtros FAST, escenarios DEEP por tasas base, plan técnico, cartera, seguimiento numérico y calendario. Los análisis DEEP se etiquetan claramente como *«Mecánico · fiabilidad baja»* porque no leen el texto de los informes.
-2. **Con asistente de tu suscripción:** si ya tienes suscripción y cliente local de **Codex**, **Antigravity** o **Claude Code**, Honey Money escribe cada petición en una cola local (`data/deep/queue/`) y lanza tu asistente en segundo plano usando la skill `deep-llm`, limpiando las variables de API del entorno para no gastar tokens de pago.
+2. **Con asistente de tu suscripción:** si ya tienes suscripción y cliente local de **Codex**, **Antigravity** o **Claude Code**, Honey Money escribe cada petición en una cola local (`data/deep/queue/`) y lanza tu asistente en segundo plano con las instrucciones de `config/deep_prompts/deep_llm_skill.md`, limpiando las variables de API del entorno para no gastar tokens de pago.
 
 Más detalle en [Con LLM o en modo mecánico](usuario/ia-y-modo-mecanico.md).
 

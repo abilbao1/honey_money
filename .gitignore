@@ -26,7 +26,8 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
-.claude/launch.json
+.claude/
+.agents/
 scratch/
 
 # Packaging & coverage

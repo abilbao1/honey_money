@@ -1,7 +1,7 @@
 """Answers the DEEP queue with the coding assistant of the user's subscription (config/llm_agent.json).
 
 There is no paid API: every LLM request of federales is a file in data/deep/queue/ and the assistant
-(Codex by default, Antigravity or Claude Code) answers it with the project skill `deep-llm`, run without a window.
+(Codex by default, Antigravity or Claude Code) answers it following config/deep_prompts/deep_llm_skill.md, run without a window.
 Light stages (readings, news) go to the cheap model and the rest to the better one. API keys are
 removed from the assistant's environment so it always uses the subscription, never paid tokens.
 """
@@ -21,7 +21,7 @@ from src.deep import llm
 from src.deep.config import ROOT
 
 CONFIG_PATH = ROOT / "config" / "llm_agent.json"
-SKILL = ".agents/skills/deep-llm/SKILL.md"
+SKILL = "config/deep_prompts/deep_llm_skill.md"
 
 
 @lru_cache(maxsize=1)
