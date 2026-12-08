@@ -86,7 +86,7 @@ def prompt(files: List[Path]) -> str:
     return (f"Ejecución automática de cola (NO leas PROJECT_MEMORY.md ni ROADMAP.md ni otros documentos del repositorio). "
             f"Sigue SOLO {SKILL} y contesta estas peticiones de {llm.queue_dir()} "
             f"escribiendo en disco cada <clave>.response.json y comprobando que el fichero existe:\n{names}\n"
-            "No toques nada más: ni el código, ni la base de datos, ni las peticiones. No ejecutes `federales`.")
+            "No toques nada más: ni el código, ni la base de datos, ni las peticiones. No ejecutes `honey_money`.")
 
 
 def _uses_prompt_arg(name: str) -> bool:

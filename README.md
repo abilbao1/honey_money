@@ -1,93 +1,144 @@
-# federales
+# Honey Money
 
-Análisis fundamental de empresas cotizadas en EE. UU. en dos etapas completamente gobernadas por configuración:
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B%20(probado%20en%203.14)-166534?style=flat-square)
+[![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-a66a0f?style=flat-square)](LICENSE)
+[![Tests CI](https://github.com/abilbao1/honey_money/actions/workflows/tests.yml/badge.svg)](https://github.com/abilbao1/honey_money/actions/workflows/tests.yml)
 
-- **FAST** (operativo): filtro por estrategia (higiene y mandato económico) sobre datos de la SEC y de mercado, dos puntuaciones deterministas por empresa —**calidad** por pilares con penalizaciones multiplicativas y **valoración** por rentabilidades— y selección combinada para DEEP con contraste automático frente al 10-K.
-- **DEEP** (operativo, cerrado con `value_investing`): recopilación de informes SEC (10-K, 10-Q, 8-K, Form 4, 13D) y noticias, señales deterministas en Python, lectura con citas verificadas, triangulación ciega de crecimiento por 3 vías, tesis y antítesis pre-mortem, escenarios DCF y DCF inverso en Python, ficha narrativa de una página (+ detalle completo y HTML) y seguimiento en dos capas (`federales deep check`) en base de datos SQLite local (`data/federales.db`).
+**Aplicación web local y gratuita para analizar empresas de Estados Unidos con datos de SEC EDGAR, estimar su valor (DCF) y seguir tu cartera.**
+Todo funciona en tu ordenador sobre una base de datos SQLite local, sin servidores externos, sin APIs de pago y con estrategias gobernadas por ficheros de configuración.
 
-Los resultados son analíticos: indican qué empresas cumplen los criterios de la estrategia y estiman rangos de valor con supuestos explícitos. No son asesoramiento financiero.
+---
 
-## Instalación
+## Cómo se ve por dentro (Modo Demo)
 
-Requiere Python 3.11 o superior (probado con 3.14).
+Las siguientes capturas están generadas directamente con `honey_money demo` sobre cuatro empresas 100 % ficticias:
 
+| Portada | Cartera |
+|---|---|
+| ![Portada de Honey Money en modo demo](docs/images/demo_portada.png) | ![Cartera y reparto de capital en modo demo](docs/images/demo_cartera.png) |
+
+**Vista 360° por empresa · Valoración DEEP (escenarios, sensibilidad y proyección a 5 años):**
+
+![Vista 360 grados con valoración DEEP en modo demo](docs/images/demo_vista360_deep.png)
+
+---
+
+## El flujo completo
+
+Honey Money organiza el trabajo como un embudo: cada etapa reduce el número de empresas y guarda el estado en tu base SQLite local.
+
+```text
+Macro (clima de mercado)
+  └──► FAST (filtro contable + nota de Calidad y Precio sobre todo EE. UU.)
+         └──► DEEP (10 preguntas + señales + escenarios DCF en Python)
+                └──► Técnico (plan de entrada por tramos bajo el techo DEEP)
+                       └──► Watchlist / Cartera / Diario
+                              └──► Seguimiento, alertas SEC/Insiders y Calendario
 ```
+
+- **Números en Python, criterio en el LLM:** todo cálculo (ratios, puntuación FAST, DCF, DCF inverso, probabilidades, indicadores técnicos, TWR/TIR) es Python determinista. Cuando activas un asistente LLM, este lee informes SEC con citas literales verificadas y propone supuestos, nunca inventa cifras finales.
+- **Tres estrategias listas para usar:** *Value Investing*, *Compounders* y *Small Caps* (calibradas sobre simulación histórica 2012–2026) y diseño abierto para crear estrategias propias.
+- **Modo mecánico o con LLM:** funciona de punta a punta sin LLM (modo mecánico en Python) o conectado al asistente de tu suscripción (**Codex**, **Antigravity** o **Claude Code**) sin pagar APIs aparte.
+
+---
+
+## Inicio rápido
+
+Requiere **Python 3.11 o superior** (el entorno fijado en `requirements.txt` está probado en **Python 3.14**).
+
+### 1. Probar la demo en 30 segundos (sin red ni claves)
+
+```bash
+git clone https://github.com/abilbao1/honey_money.git
+cd honey_money
 python -m venv .venv
-.venv\Scripts\activate          # Windows  (Linux/macOS: source .venv/bin/activate)
+.venv\Scripts\activate          # Windows (Linux/macOS: source .venv/bin/activate)
 pip install -r requirements.txt
 pip install -e . --no-deps
+
+honey_money demo
 ```
 
-`requirements.txt` fija las versiones exactas del entorno para garantizar reproducibilidad.
+Se creará una base SQLite temporal con **cuatro empresas ficticias** (`ALDR`, `VLTR`, `KSTR` y `BORL`), se abrirá tu navegador en `http://127.0.0.1:8000` con el aviso de **MODO DEMO** y podrás recorrer Macro, FAST, DEEP, Técnico, Cartera, Seguimiento, Calendario, Novedades y Diario al instante. Tu base de datos real (si ya existe) nunca se toca y el directorio temporal se limpia al cerrar.
 
-Copia `.env.example` como `.env` y rellena `SEC_USER_AGENT` con tu nombre y email (requisito de la SEC). No hace falta ninguna clave de LLM: DEEP deja sus peticiones en una cola y la contesta el asistente de tu suscripción (Codex por defecto, o Claude Code), que la app lanza sola con la skill `deep-llm`. También puede funcionar sin LLM (Ajustes).
+### 2. Usarlo con tus propios datos
 
-## Uso
+1. Copia `.env.example` como `.env` y rellena `SEC_USER_AGENT` con tu nombre y correo electrónico (es el identificador gratuito que exige la SEC para descargar informes; no requiere registro ni contraseña):
+   ```dotenv
+   SEC_USER_AGENT=Tu Nombre tu-correo@ejemplo.com
+   ```
+2. Ejecuta tu primer cribado FAST (la primera descarga de datos contables de la SEC tarda unos minutos; las siguientes son incrementales):
+   ```bash
+   honey_money run --strategy value-investing
+   ```
+3. Abre la aplicación web local:
+   ```bash
+   honey_money ui
+   ```
+   Desde **Ajustes** puedes elegir entre **Modo mecánico (sin LLM)** o conectar tu asistente por suscripción (**Codex**, **Antigravity** o **Claude Code**).
 
-### 1. Etapa FAST
+---
 
+## Servicios externos, claves gratuitas y modos de LLM
+
+Honey Money no requiere ningún servicio de pago. Todas las claves opcionales se configuran en `.env` (nunca se suben a git).
+
+| Servicio / integración | Requisito | Para qué sirve | Si no lo configuras |
+|---|---|---|---|
+| **Modo Demo** (`honey_money demo`) | **Ninguno** (sin red) | Explorar toda la app con 4 empresas ficticias | — |
+| **Yahoo Finance** y **FRED** | **Sin clave** | Precios históricos, EUR/USD, dividendos/splits y tipos/crédito Macro | Funciona de serie |
+| **SEC EDGAR** | `SEC_USER_AGENT` *(gratis, sin registro)* | Fundamentales XBRL (`companyfacts`), 10-K, 10-Q, 8-K, Form 4 y 13D | Necesario para `fetch`, `run`, `deep` y seguimiento real |
+| **Finnhub** | `FINNHUB_API_KEY` *(plan gratuito opcional)* | Noticias de contexto y fechas confirmadas de resultados | Se omiten noticias; resultados estimados por Yahoo / cadencia SEC |
+| **Twelve Data** | `TWELVE_DATA_API_KEY` *(plan gratuito opcional)* | Histórico diario OHLCV para Análisis técnico | Respaldo automático con Yahoo Finance |
+| **Massive** *(antes Polygon.io)* | `MASSIVE_API_KEY` *(plan gratuito opcional)* | Acelera el cierre diario de todo el mercado EE. UU. en 1 petición/sesión | Respaldo automático con caché incremental de Yahoo Finance |
+| **Modo mecánico (sin LLM)** | **Ninguno** (opción en Ajustes) | Escenarios DEEP por tasas base y seguimiento numérico en Python | Marcado como «fiabilidad baja»; sin lectura cualitativa de informes |
+| **Asistente LLM por suscripción** | **Codex**, **Antigravity** o **Claude Code** instalados | Lectura documental de 10-K/10-Q/8-K, tesis/antítesis y notas en español llano | La app usa una cola local + skill `deep-llm` y limpia variables de API para no consumir tokens de pago |
+
+---
+
+## Guías y documentación
+
+Para mantener este README ágil, el detalle está separado en guías cortas en español:
+
+- **[Guía de uso diario y semanal](docs/guia_usuario.md)** — ritual semanal, días de volatilidad alta, recorrido de una empresa y flujo «Revisar DEEP» (enlazado a los 7 capítulos de [`docs/usuario/`](docs/usuario/guia.md)).
+- **[Las tres estrategias](docs/estrategias.md)** — cómo funcionan *Value Investing*, *Compounders* y *Small Caps*, y cómo ajustar parámetros en `config/` sin tocar Python.
+- **[Cómo diseñar una nueva estrategia](docs/crear_estrategia.md)** — explicación sencilla, sin tecnicismos innecesarios, sobre qué hace falta para investigar y añadir tus propios criterios de selección y salida.
+- **[Preguntas frecuentes (FAQ)](docs/faq.md)** — por qué solo EE. UU., tiempos del primer `fetch`, uso sin LLM, límites gratuitos y dónde viven tus datos.
+
+---
+
+## Tests y estructura del repositorio
+
+Para ejecutar la batería de pruebas sin conexión a internet ni datos locales:
+
+```bash
+pytest -m "not local_data"
 ```
-federales run --strategy value-investing
-federales run --strategy value-investing --offline --cutoff 2026-11-22
-federales run --strategy ruta/a/mi_estrategia.json
-```
 
-Descarga los datos actualizados y ejecuta el embudo completo. Los resultados se guardan en `data/runs/<fecha>_<estrategia>/`. Una estrategia nueva se define en `config/strategies/*.json` y `config/deep_strategies/*.json` sin tocar código Python.
-
-Otros subcomandos de FAST y descargas: `federales screen`, `federales score` y `federales fetch universe | facts | market | documents | statements`.
-
-### 2. Etapa DEEP y seguimiento
-
-```
-federales deep --run-dir data/runs/2026-11-22_value-investing [--only DECK FHI ANF] [--offline]
-federales deep check [--cutoff 2027-02-15] [--only DECK]
-federales deep baseline --run-dir data/runs/2026-11-22_value-investing [--offline]
-federales deep base-rates --cutoff 2026-11-22
-```
-
-- `federales deep` es reanudable y almacena cada análisis en `data/federales.db`, generando `data/deep/<run>/<TICKER>.md`, `detalle/<TICKER>.md`, `<TICKER>.html` e `index.html`.
-- `federales deep check` actualiza solo precio y rentabilidad implícita si no hay informes nuevos; cuando llegan nuevos trimestres, recalcula tanto la red de seguridad de la estrategia (señales críticas y fortalezas) como los criterios específicos de invalidación, hitos positivos y rumbo por escenario.
-
-## Configuración
-
-Todo parámetro económico, pregunta, umbral y prompt vive en `config/`:
-
-| Ruta | Contenido |
-|---|---|
-| `config/strategies/*.json` | Estrategias FAST (`value_investing.json` v2.0.0 como referencia; `mid_large.json`, `small_cap.json`) |
-| `config/deep_strategies/*.json` | Perfil DEEP por estrategia (preguntas, lista de peligros por gravedad, fortalezas, modo de escenarios y métricas principales) |
-| `config/deep.json` | Motor común DEEP (documentos, catálogo de variables, tasas base, coherencia, hitos, alertas y seguimiento) |
-| `config/deep_prompts/` | Prompts comunes y específicos por estrategia (`value_investing/`) |
-| `config/financial_data.json` | Etiquetas XBRL, controles de antigüedad y plausibilidad, y tolerancias de contraste con el 10-K |
-| `config/sectors.json`, `industries.json`, `industries_ff48.json`, `universe.json`, `distress.json` | Clasificaciones sectoriales (SIC, FF12, FF48), bolsas y reglas de distress |
-
-## Tests
-
-```
-pytest
-```
-
-Los tests de comportamiento corren sin red ni datos locales. Los marcados `local_data` usan los snapshots de `data/` y se saltan automáticamente si faltan.
-
-## Estructura del proyecto
-
-```
+```text
 src/
-  cli.py            comando único `federales`
-  pipeline.py       orquestación FAST (`run`, `screen`, `score`)
-  strategy.py       carga y validación de estrategias FAST
-  db.py             esquema SQLite y migraciones (`data/federales.db`)
-  fetch/            descargas SEC EDGAR (universo, companyfacts, documentos, estados 10-K) y Yahoo Finance
-  financials/       extracción única, controles de plausibilidad y catálogo común de métricas
-  screening/        filtro (higiene, reglas, sectores, distress, caché por empresa)
-  scoring/          calidad por pilares, penalizaciones, valoración, selección, sesgos y contraste 10-K
-  deep/             motor DEEP completo (documentos, señales, lectura, crecimiento 3 vías, tesis/antítesis, DCF, informes MD/HTML y seguimiento en 2 capas)
-config/             estrategias FAST/DEEP, prompts y parámetros económicos
-tests/              tests espejo de `src/`
-docs/
-  project/          `PROJECT_MEMORY.md` y `ROADMAP.md`
-  strategies/       guía de diseño e implementación por estrategia (plantilla para nuevas estrategias)
-  scoring/          diseño del método FAST por estrategia
-  deep/             diseño del motor DEEP
-  audits/           un documento de auditoría por fase cerrada
+  cli.py          Comando único `honey_money` (run, deep, macro, technical, update, ui, demo, study...)
+  demo.py         Generador del Modo Demo aislado en SQLite temporal
+  db.py           Esquema SQLite y migraciones locales (`data/federales.db`)
+  fetch/          Descargas SEC EDGAR, precios, splits y suplementos XBRL
+  financials/     Extracción unificada y catálogo común de métricas
+  screening/      Filtro preliminar (higiene y mandato económico)
+  scoring/        Puntuación FAST (calidad, valoración, selección y contraste 10-K)
+  deep/           Análisis profundo DEEP, valoración DCF en Python y cola LLM
+  macro/          Clima de mercado y bandas de reparto
+  technical/      Perfil técnico y plan de entrada acotado por techo DEEP
+  portfolio/      Cartera, Watchlist, TWR/TIR, Diario y Asistente de dinero nuevo
+  monitoring/     Disparadores SEC/Insiders, noticias de contexto y Calendario
+  study/          Laboratorio histórico sin sesgo de supervivencia y Registro del motor
+  ui/             Interfaz web local (FastAPI + Jinja2 + HTMX + Tabler + ECharts)
+config/           Estrategias FAST/DEEP, prompts y parámetros económicos
+docs/             Guías de usuario, estrategias, FAQ, imágenes y auditorías
+tests/            Suite de pruebas de comportamiento
 ```
+
+---
+
+## Aviso importante
+
+> **Honey Money no ofrece asesoramiento financiero ni recomendaciones personalizadas de inversión.**
+> La herramienta aplica de forma transparente los criterios configurados por el usuario, muestra qué empresas cumplen dichos criterios y calcula rangos estimados de valor a partir de supuestos explícitos que pueden no cumplirse. Toda decisión de inversión es exclusivamente tuya y conlleva riesgo de pérdida de capital.

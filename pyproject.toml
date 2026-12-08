@@ -3,9 +3,12 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "federales"
-version = "0.1.0"
-description = "FAST: strategy filter, quality and valuation scores and DEEP selection for US equities"
+name = "honey-money"
+version = "1.0.0"
+description = "Aplicación local y gratuita de análisis fundamental, valoración DCF y seguimiento de cartera para empresas de EE. UU."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 # Exact versions: FAST output depends on them (see requirements.txt for the full pinned set).
 dependencies = [
@@ -27,7 +30,7 @@ dependencies = [
 test = ["pytest==9.1.1"]
 
 [project.scripts]
-federales = "src.cli:main"
+honey_money = "src.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -1,49 +1,51 @@
 """Command line interface.
 
-    federales run    --strategy value-investing
+    honey_money run    --strategy value-investing
         Downloads today's data (SEC and market prices) and runs FAST: screen, the SEC
         documents of the candidates, and score. Repeated runs only recompute what changed.
 
-    federales run    --strategy value-investing --offline --cutoff 2026-11-22
+    honey_money run    --strategy value-investing --offline --cutoff 2026-11-22
         Reproduces a past run from the files kept in data/ (no network). The SEC corrects
         old facts in later copies of companyfacts.zip; --facts-zip uses the copy of that time.
 
-    federales screen --strategy value-investing --cutoff 2026-11-22 --run-dir data/runs/2026-11-22_value-investing
-    federales score  --run-dir data/runs/2026-11-22_value-investing
-    federales run    --strategy path/to/my_strategy.json --offline --cutoff 2026-11-22
+    honey_money screen --strategy value-investing --cutoff 2026-11-22 --run-dir data/runs/2026-11-22_value-investing
+    honey_money score  --run-dir data/runs/2026-11-22_value-investing
+    honey_money run    --strategy path/to/my_strategy.json --offline --cutoff 2026-11-22
         Any strategy file (config/strategies/*.json schema) runs without code changes.
 
-    federales fetch universe                  universe and SIC codes (today)
-    federales fetch facts                     companyfacts.zip (only if the SEC has a newer one)
-    federales fetch market    --cutoff D      market data snapshot of D
-    federales fetch documents --cutoff D --run-dir R   SEC documents of the candidates of R
-    federales fetch statements --run-dir R             10-K statements of the companies R sends to DEEP
+    honey_money fetch universe                  universe and SIC codes (today)
+    honey_money fetch facts                     companyfacts.zip (only if the SEC has a newer one)
+    honey_money fetch market    --cutoff D      market data snapshot of D
+    honey_money fetch documents --cutoff D --run-dir R   SEC documents of the candidates of R
+    honey_money fetch statements --run-dir R             10-K statements of the companies R sends to DEEP
 
-    federales deep  --run-dir data/runs/2026-11-22_value-investing [--only DECK] [--offline]
+    honey_money deep  --run-dir data/runs/2026-11-22_value-investing [--only DECK] [--offline]
         DEEP for the companies the run selects: documents, signals, reading, 3-way growth, thesis,
         antithesis, smell test, scenarios and tracking rules (data/federales.db and data/deep/<run>/).
         Resumable: a new run only does what is missing.
-    federales deep check [--cutoff D] [--only DECK]
+    honey_money deep check [--cutoff D] [--only DECK]
         Updates price & implied return (fast mode if no new filings) or runs two-layer review
         (strategy critical signals + company rules/milestones/path) when new filings arrive.
-    federales deep baseline --run-dir R [--offline]
+    honey_money deep baseline --run-dir R [--offline]
         Text change of items 1A and 7 of every 10-K of the universe (reference of the 1A percentile).
-    federales deep base-rates --cutoff D
+    honey_money deep base-rates --cutoff D
         Base rates of companyfacts (all companies, also those that stopped filing) up to D.
-    federales macro [--cutoff D] [--offline] [--explain]
+    honey_money macro [--cutoff D] [--offline] [--explain]
         Deterministic market-climate snapshot (FRED rates/credit/curve + Yahoo VIX/SPY + internal FAST/DEEP comparison),
         plus optional grounded LLM commentary with Finnhub general headlines (`--explain`).
-    federales technical [--only DECK ...] [--cutoff D] [--offline] [--explain] [--position-pct 0.0]
+    honey_money technical [--only DECK ...] [--cutoff D] [--offline] [--explain] [--position-pct 0.0]
         Deterministic technical profile and valuation-constrained entry/position plan (connected to DEEP and macro).
-    federales study growth-persistence [--rebuild]
+    honey_money study growth-persistence [--rebuild]
         Historical study over companyfacts.zip (living and gone companies): which variables, known at each
         date, separate the companies that kept growing with a sound ROIC, and the price checks of the
         proposals (config/studies/*.json). Writes data/studies/<id>/panel.parquet and report.md.
-    federales study growth-persistence --backtest mid-large value-investing [--top 15]
+    honey_money study growth-persistence --backtest mid-large value-investing [--top 15]
         The strategies with the real FAST engine at every cohort date (point-in-time facts and prices), top N
         held one year against the SPY: data/studies/<id>/backtest.md.
-    federales ui [--host 127.0.0.1] [--port 8000] [--no-open] [--ssl-certfile CERT --ssl-keyfile KEY]
+    honey_money ui [--host 127.0.0.1] [--port 8000] [--no-open] [--ssl-certfile CERT --ssl-keyfile KEY]
         Launches the local web interface (FastAPI + HTMX + Tabler) over HTTP or optional HTTPS.
+    honey_money demo [--host 127.0.0.1] [--port 8000] [--no-open]
+        Creates a temporary SQLite database with four fictional companies and opens the web app in demo mode.
 
 screen / score always work on local files; only `fetch`, an online `run` and `deep` use the network.
 """
@@ -69,7 +71,7 @@ def _default_run_dir(cutoff: str, strategy: str) -> str:
 
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-    parser = argparse.ArgumentParser(prog="federales", description="FAST screening and scoring.")
+    parser = argparse.ArgumentParser(prog="honey_money", description="Honey Money: análisis fundamental, valoración DCF y seguimiento de cartera.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_run = sub.add_parser("run", help="Download today's data and run FAST (or reproduce a past run with --offline).")
@@ -125,6 +127,13 @@ def main(argv=None) -> int:
     p_ui.add_argument("--ssl-certfile", help="Optional TLS certificate path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--ssl-keyfile", help="Optional TLS private key path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development).")
+
+    p_demo = sub.add_parser("demo", help="Launch the local web interface with four fictional companies in a temporary SQLite DB (no network or keys).")
+    p_demo.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    p_demo.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")
+    p_demo.add_argument("--no-open", action="store_true", help="Do not open the browser automatically.")
+    p_demo.add_argument("--no-auto-shutdown", action="store_true", help="Keep server running after all browser tabs close.")
+    p_demo.add_argument("--keep-temp", action="store_true", help="Keep the temporary demo directory after exiting.")
 
     p_study = sub.add_parser("study", help="Historical study of a config/studies/*.json (or `compare` for cross-strategy comparison).")
     p_study.add_argument("study", help="Study id, path (e.g. growth-persistence), or `compare`.")
@@ -197,6 +206,8 @@ def main(argv=None) -> int:
             return 1
     elif args.command == "ui":
         _ui(args, parser)
+    elif args.command == "demo":
+        _demo(args)
     elif args.command == "update":
         _update(args)
     elif args.command == "study":
@@ -374,7 +385,7 @@ def _macro(args) -> None:
     if snap.get("explain_status") == "waiting":
         print(
             f"Petición de explicación macro esperando respuesta en {deep_llm.queue_dir()} "
-            f"(skill deep-llm · clave {snap.get('explain_queue_key')}); después vuelve a lanzar `federales macro --cutoff {snap['cutoff']} --explain --offline`."
+            f"(skill deep-llm · clave {snap.get('explain_queue_key')}); después vuelve a lanzar `honey_money macro --cutoff {snap['cutoff']} --explain --offline`."
         )
     elif snap.get("explain_status") == "invalid":
         print("La explicación LLM no pasó la validación y no se publicó:", "; ".join(snap.get("explain_errors") or []))
@@ -424,7 +435,7 @@ def _technical(args) -> List[str]:
     if waiting:
         print(
             f"{waiting} petición(es) técnicas esperando respuesta en {deep_llm.queue_dir()} "
-            "(skill deep-llm); después vuelve a lanzar `federales technical ... --explain --offline`."
+            "(skill deep-llm); después vuelve a lanzar `honey_money technical ... --explain --offline`."
         )
     return [r["ticker"] for r in rows if r["status"] not in ("ok", "vetoed")]
 
@@ -485,6 +496,86 @@ def _ui(args, parser) -> None:
         server = uvicorn.Server(config)
         server_holder["server"] = server
         server.run()
+
+
+def _demo(args) -> None:
+    import os
+    import shutil
+    import socket
+    import tempfile
+    import threading
+    import time
+    import webbrowser
+
+    from src.demo import seed_demo_data
+    from src.screening.config.settings import settings
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="honey_money_demo_"))
+    prev_env = {k: os.environ.get(k) for k in ("FEDERALES_DATA_DIR", "FEDERALES_CACHE_DIR", "SEC_EDGAR_DIR", "HONEY_MONEY_DEMO")}
+    prev_paths = (settings.DATA_DIR, settings.CACHE_DIR, settings.SEC_DIR)
+    try:
+        os.environ["FEDERALES_DATA_DIR"] = str(tmp_dir)
+        os.environ["FEDERALES_CACHE_DIR"] = str(tmp_dir / "cache")
+        os.environ["SEC_EDGAR_DIR"] = str(tmp_dir / "sec_edgar")
+        os.environ["HONEY_MONEY_DEMO"] = "1"
+        settings.DATA_DIR = tmp_dir
+        settings.CACHE_DIR = tmp_dir / "cache"
+        settings.SEC_DIR = tmp_dir / "sec_edgar"
+
+        t0 = time.monotonic()
+        info = seed_demo_data(tmp_dir)
+        elapsed = time.monotonic() - t0
+
+        url = f"http://{args.host}:{args.port}/"
+        print(
+            f"Honey Money (MODO DEMO) listo en {elapsed:.2f} s · 4 empresas ficticias ({', '.join(info['tickers'])})\n"
+            f"  URL:  {url}\n"
+            f"  Base temporal: {info['db_path']} (tu base real no se toca; Ctrl+C para detener)"
+        )
+        if not args.no_open:
+            def _open_when_ready() -> None:
+                deadline = time.monotonic() + 25.0
+                while time.monotonic() < deadline:
+                    try:
+                        with socket.create_connection((args.host, int(args.port)), timeout=0.4):
+                            webbrowser.open(url)
+                            return
+                    except OSError:
+                        time.sleep(0.15)
+            threading.Thread(target=_open_when_ready, daemon=True).start()
+
+        import uvicorn
+        from src.ui.app import create_app
+
+        server_holder: dict = {}
+
+        def _request_exit() -> None:
+            srv = server_holder.get("server")
+            if srv is not None:
+                srv.should_exit = True
+
+        app = create_app(
+            auto_update=False,
+            auto_shutdown=not bool(getattr(args, "no_auto_shutdown", False)),
+            shutdown_enabled=True,
+            shutdown_callback=_request_exit,
+            demo_mode=True,
+        )
+        config = uvicorn.Config(app, host=args.host, port=args.port, log_level="info")
+        server = uvicorn.Server(config)
+        server_holder["server"] = server
+        server.run()
+    finally:
+        settings.DATA_DIR, settings.CACHE_DIR, settings.SEC_DIR = prev_paths
+        for k, v in prev_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        if not getattr(args, "keep_temp", False):
+            import gc
+            gc.collect()
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def _update(args) -> None:

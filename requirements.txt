@@ -1,4 +1,4 @@
-# Full pinned environment (Python 3.14): the packages federales imports and what they need. Install with: pip install -r requirements.txt
+# Full pinned environment (Python 3.14): the packages Honey Money imports and what they need. Install with: pip install -r requirements.txt
 MarkupSafe==3.0.3
 Pygments==2.21.0
 annotated-doc==0.0.7

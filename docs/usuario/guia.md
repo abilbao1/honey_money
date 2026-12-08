@@ -1,6 +1,6 @@
 # Guía de usuario de Honey Money
 
-> **Nota sobre el nombre:** la aplicación se llama **Honey Money** en su interfaz. El comando de arranque en el ordenador y el nombre interno antiguo siguen usando `federales` en algunos textos hasta el cierre final de publicación.
+> **Nota sobre el comando:** puedes arrancar la aplicación con `honey_money ui` o explorar una demostración sin red ni claves con `honey_money demo`. La base de datos local se guarda en `data/federales.db` (fuera de git).
 
 ---
 

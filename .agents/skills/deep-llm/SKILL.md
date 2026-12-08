@@ -1,12 +1,12 @@
 ---
 name: deep-llm
-description: Answers the pending LLM requests of DEEP (federales) written to data/deep/queue/*.request.json — document readings, news tone, theses, antitheses and the text of the page — playing the role of the configured LLM. Use after `federales deep` reports requests waiting for the skill deep-llm.
+description: Answers the pending LLM requests of DEEP (Honey Money) written to data/deep/queue/*.request.json — document readings, news tone, theses, antitheses and the text of the page — playing the role of the configured LLM. Use after `honey_money deep` reports requests waiting for the skill deep-llm.
 context: fork
 ---
 
 # deep-llm: contestar la cola de peticiones de DEEP
 
-DEEP (`federales deep`) no llama al LLM directamente cuando `DEEP_LLM_BACKEND=skill` (el valor por defecto). Deja cada petición en `data/deep/queue/<key>.request.json` y sigue. Tu trabajo es hacer exactamente lo que haría el modelo configurado: leer cada petición y escribir su respuesta. Python valida después las respuestas (citas literales, fechas, cifras, marcadores, palabras prohibidas); si fallan, vuelve a preguntar.
+DEEP (`honey_money deep`) no llama al LLM directamente cuando `DEEP_LLM_BACKEND=skill` (el valor por defecto). Deja cada petición en `data/deep/queue/<key>.request.json` y sigue. Tu trabajo es hacer exactamente lo que haría el modelo configurado: leer cada petición y escribir su respuesta. Python valida después las respuestas (citas literales, fechas, cifras, marcadores, palabras prohibidas); si fallan, vuelve a preguntar.
 
 ## Pasos
 
@@ -17,7 +17,7 @@ DEEP (`federales deep`) no llama al LLM directamente cuando `DEEP_LLM_BACKEND=sk
 3. Escribe `data/deep/queue/<key>.response.json` con **solo el objeto JSON** que pide la tarea. Sin texto alrededor ni bloques de código. UTF-8.
 4. Al terminar, informa en una línea: cuántas peticiones has contestado y de qué tipo.
 
-No toques nada más: ni la base de datos, ni el código, ni las peticiones. No ejecutes `federales`.
+No toques nada más: ni la base de datos, ni el código, ni las peticiones. No ejecutes `honey_money`.
 
 ## La petición manda
 

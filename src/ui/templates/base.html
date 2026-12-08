@@ -122,6 +122,15 @@
 
       <div class="page-body">
         <div class="container-fluid fed-container px-3 px-xl-4">
+          {% if demo_mode %}
+            <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 py-2" role="status" data-demo-banner="1">
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-warning text-dark fw-semibold">MODO DEMO</span>
+                <span class="small">Datos ficticios en una base SQLite temporal (4 empresas inventadas). Sin internet ni claves; tu base de datos real no se modifica.</span>
+              </div>
+              <span class="small text-secondary">Al cerrar la aplicación se limpia el directorio temporal.</span>
+            </div>
+          {% endif %}
           {% if flash_msg %}
             <div class="alert alert-success alert-dismissible mb-3" role="alert">
               <div>{{ flash_msg }}</div>

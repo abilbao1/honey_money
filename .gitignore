@@ -7,31 +7,24 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# Runtime Data & Generated Outputs
-data/runs/
-data/staging/
-data/validated/
-data/valued/
-data/security_master/
-data/experimental/legacy_temp/
-data/sec_edgar/
-data/market_data/
-data/cache/
-data/universe/
+# Local runtime data, SQLite databases, caches & generated outputs (never versioned)
+data/
 outputs/
+*.bak
+*.db-wal
+*.db-shm
 
 # Virtual environments
 .venv/
 venv/
 
-# OS & IDE
+# OS, IDE & local tool settings
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+.claude/launch.json
 scratch/
-# DEEP private artifacts (source packs, theses, working data)
-data/deep/
 
 # Packaging & coverage
 *.egg-info/
@@ -39,14 +32,3 @@ build/
 dist/
 .coverage
 htmlcov/
-# Local database (DEEP and later phases)
-data/federales.db
-
-data/macro/
-data/technical/
-
-# Historical studies (panels and reports, rebuilt by `federales study`)
-data/studies/
-
-# Unified corporate splits registry (rebuilt by `federales fetch splits`)
-data/corporate_actions/

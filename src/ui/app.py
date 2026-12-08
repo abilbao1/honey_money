@@ -202,7 +202,9 @@ def create_app(
     shutdown_enabled: bool = False,
     shutdown_callback: Optional[Callable[[], None]] = None,
     heartbeat_timeout_seconds: float = 65.0,
+    demo_mode: bool = False,
 ) -> FastAPI:
+    is_demo = bool(demo_mode or os.getenv("HONEY_MONEY_DEMO") == "1")
     hb_state: Dict[str, Any] = {
         "last_seen": None,
         "stop_event": threading.Event(),
@@ -224,8 +226,8 @@ def create_app(
 
     @asynccontextmanager
     async def _lifespan(_app: FastAPI):
-        # Clean orphaned LLM queue files gently at real startup
-        if auto_update:
+        # Clean orphaned LLM queue files gently at real startup (never in demo mode)
+        if auto_update and not is_demo:
             try:
                 from src.db import db_path
                 from src.deep import llm as _deep_llm
@@ -296,6 +298,7 @@ def create_app(
             "llm_mode_label": deep_llm.mode_label(deep_llm.mode()),
             "auto_shutdown_enabled": bool(auto_shutdown),
             "shutdown_enabled": bool(shutdown_enabled or auto_shutdown),
+            "demo_mode": is_demo,
             "today_iso": date.today().isoformat(),
             "flash_msg": request.query_params.get("msg", ""),
             "flash_err": request.query_params.get("err", ""),
@@ -1472,6 +1475,23 @@ def create_app(
         inline_banner: Optional[str] = Form(None),
     ):
         from src.labels import normalize_strategy_id, strategy_cli_key
+
+        if is_demo:
+            demo_notice = (
+                "Modo demo: las descargas y tareas de red están desactivadas. "
+                "Explora libremente las cuatro empresas ficticias en esta base temporal."
+            )
+            if request.headers.get("HX-Request"):
+                return templates.TemplateResponse(
+                    request,
+                    "partials/update_banner.html",
+                    {"request": request, "conflict_msg": demo_notice},
+                )
+            ref = request.headers.get("Referer") or ""
+            if ref and "text/html" in (request.headers.get("Accept") or ""):
+                parsed = urlparse(ref)
+                return _redirect_msg(parsed.path or "/", msg=demo_notice)
+            return JSONResponse({"demo_mode": True, "detail": demo_notice}, status_code=200)
 
         is_offline = offline in ("1", "true", "on", "yes")
         is_explain = explain in ("1", "true", "on", "yes")

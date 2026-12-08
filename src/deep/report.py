@@ -740,7 +740,7 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
                 f"{len(inv)} criterios de invalidación ({len(trig)} activados){ms_txt}; señales por escenario: "
                 + ", ".join(f"{SCEN[k].lower()} {sum(r['status'] == 'TRIGGERED' for r in v)}/{len(v)}" for k, v in sp.items() if v)
                 + (f" → va hacia el {SCEN[heading].lower()}" if heading else " → sin dirección clara")
-                + ". `federales deep check` lo recalcula"
+                + ". `honey_money deep check` lo recalcula"
             )
             if ms_auto:
                 lines += ["", "**Hitos de confirmación del escenario normal (Python)**"]

@@ -2938,7 +2938,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
                         "kind": "data_quality_proposals",
                         "severity": "amber",
                         "title": f"{n_prop} propuesta(s) de calidad de datos pendientes de revisar",
-                        "detail": "Etiquetas XBRL sugeridas por `federales health` listas para aceptar, ajustar o rechazar.",
+                        "detail": "Etiquetas XBRL sugeridas por `honey_money health` listas para aceptar, ajustar o rechazar.",
                         "url": "/settings",
                         "cta": "Ir a Ajustes",
                     })

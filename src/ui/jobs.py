@@ -238,7 +238,7 @@ class JobManager:
     ) -> Job:
         self._cleanup_orphans_once()
         job_id = uuid.uuid4().hex[:8]
-        preview = "federales " + " ".join(cli_args)
+        preview = "honey_money " + " ".join(cli_args)
         scope = scope_key or f"action:{action}"
         started = _now_iso()
 

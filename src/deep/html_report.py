@@ -441,7 +441,7 @@ def _state_color(state: Optional[str]) -> str:
 def _tracking_html(d: Dict[str, Any]) -> str:
     rev = d.get("review")
     if not rev:
-        return "<section class='card'><h2 style='margin-top:0'>Seguimiento</h2><p style='color:var(--muted)'>Sin revisiones todavía (<code>federales deep check</code>).</p></section>"
+        return "<section class='card'><h2 style='margin-top:0'>Seguimiento</h2><p style='color:var(--muted)'>Sin revisiones todavía (<code>honey_money deep check</code>).</p></section>"
     pd = json.loads(rev["path_detail"]) if rev["path_detail"] else {}
     state_pill = f"<span class='pill pill-{_state_color(rev['thesis_state'])}'>Estado: {_esc(rev['thesis_state'])}</span>"
     alert_pill = (f"<span class='pill pill-{_alert_color(rev['alert_level'])}'>Nivel {rev['alert_level']} · "
