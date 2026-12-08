@@ -70,6 +70,30 @@ def test_the_step_runs_again_until_the_queue_is_empty(tmp_path, monkeypatch):
     assert len(runs) == 3 and not list(q.iterdir())
 
 
+def test_codex_sends_each_document_fragment_to_stdin_and_only_queues_json_objects(tmp_path, monkeypatch):
+    q = tmp_path / "queue"
+    q.mkdir()
+    cfg = _fake_assistant(tmp_path, monkeypatch, q)
+    script = tmp_path / "last_message.py"
+    script.write_text(
+        "import pathlib, sys\n"
+        "prompt = sys.stdin.read()\n"
+        "assert 'Instrucciones:\\ns' in prompt\n"
+        "assert (('literal accepted' in prompt) != ('literal rejected' in prompt))\n"
+        "value = '{\"facts\": [\"literal accepted\"]}' if 'literal accepted' in prompt else '[]'\n"
+        "pathlib.Path(sys.argv[1]).write_text(value, encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    cfg["agents"]["codex"]["args"] = [str(script), "{output}"]
+    for key in ("accepted", "rejected"):
+        (q / f"{key}.request.json").write_text(json.dumps({"key": key, "stage": "reading:1:0", "system": "s",
+                                                          "user": f"literal {key}"}), encoding="utf-8")
+
+    assert agent.answer_queue(echo=lambda s: None) == 1
+    assert json.loads((q / "accepted.response.json").read_text(encoding="utf-8")) == {"facts": ["literal accepted"]}
+    assert [entry.name for entry in agent.unanswered()] == ["rejected.request.json"]
+
+
 def test_without_llm_nothing_is_launched(tmp_path, monkeypatch):
     monkeypatch.setattr(llm, "backend", lambda: "none")
     assert agent.answer_queue(echo=lambda s: None) == 0
