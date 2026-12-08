@@ -556,21 +556,22 @@ def analyse(
         ).fetchone()[0]
         key = hashlib.sha256(f"{key}|rev{rev_n}".encode()).hexdigest()[:16]
         row = conn.execute("SELECT id, stage, mode FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()
+    prof_ver = str(profile.get("version") or "")
     if not row:
         from src import state as _st
         _st.ensure_company(conn, comp.cik, comp.ticker, comp.name, str(comp.record.get("sic") or ""),
                            str(comp.classification.get("industry") or ""))
         conn.execute(
             "INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, facts_as_of, stage, mode, "
-            "deep_config_version, inputs_key, code_commit, created_at, updated_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "deep_config_version, deep_profile_version, inputs_key, code_commit, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (comp.cik, run_id, fast.strategy_id, cutoff, facts_dt, "collect", exec_mode,
-             load()["version"], key, _commit(), _now(), _now()),
+             load()["version"], prof_ver, key, _commit(), _now(), _now()),
         )
         conn.commit()
     aid = conn.execute("SELECT id FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()["id"]
-    conn.execute("UPDATE analysis SET strategy_id=?, facts_as_of=?, mode=? WHERE id=?",
-                 (fast.strategy_id, facts_dt, exec_mode, aid))
+    conn.execute("UPDATE analysis SET strategy_id=?, facts_as_of=?, mode=?, deep_profile_version=? WHERE id=?",
+                 (fast.strategy_id, facts_dt, exec_mode, prof_ver, aid))
 
     def stage(name: str) -> str:
         from src import state as _st
@@ -652,8 +653,11 @@ def analyse(
         # Double reverse DCF when heavy expansion capex depresses reported FCF margin below maintenance FCF margin
         maint_m_sig = by_pre.get("maintenance_fcf_margin_ttm")
         cap_da_sig = by_pre.get("capex_to_da")
+        ecp = vcfg.get("expansion_capex_peak") or {}
+        min_cap_da = float(ecp.get("min_capex_to_da", 1.5))
+        min_m_gap = float(ecp.get("min_margin_gap_pts", 0.03))
         rev_maint_g = None
-        if cap_da_sig is not None and cap_da_sig > 1.5 and maint_m_sig is not None and maint_m_sig > b.margin + 0.03:
+        if cap_da_sig is not None and cap_da_sig > min_cap_da and maint_m_sig is not None and maint_m_sig > b.margin + min_m_gap:
             b_maint = replace(b, margin=maint_m_sig)
             rev_maint_g = V.reverse_dcf(b_maint, pol, *vcfg["reverse_dcf_growth_bounds"])
             if rev_maint_g is not None:

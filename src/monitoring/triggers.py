@@ -528,19 +528,21 @@ def _check_technical_entry_levels(
         return None
     from src.state import fast_entry_veto, freshness_config
     from src.technical.config import load as load_technical_config
+    from src.technical.planner import evaluate_thesis_entry_gate
 
     if fast_entry_veto(conn, cik, strategy_id, cutoff):
         return None
+    tcfg = load_technical_config()
     rev = conn.execute(
         "SELECT thesis_state, alert_level, alert_cause FROM review WHERE analysis_id=? AND cutoff<=? "
         "ORDER BY cutoff DESC, id DESC LIMIT 1", (analysis_id, cutoff),
     ).fetchone()
-    if rev and (
-        rev["thesis_state"] in ("debilitada", "rota")
-        or (rev["alert_level"] >= load_technical_config()["planning"]["block_entry_alert_level_from"]
-            and rev["alert_cause"] != "precio")
-    ):
-        return None
+    if rev:
+        gate = evaluate_thesis_entry_gate(
+            rev["thesis_state"], rev["alert_level"], rev["alert_cause"], pending_review=False, cfg=tcfg
+        )
+        if gate["fundamental_blocked"]:
+            return None
     tp = conn.execute(
         "SELECT id, cutoff, max_acceptable_price, plan_status, plan_json FROM technical_plan "
         "WHERE cik = ? AND strategy_id = ? AND analysis_id = ? AND cutoff <= ? ORDER BY cutoff DESC, id DESC LIMIT 1",
@@ -576,6 +578,7 @@ def _check_technical_entry_levels(
         "TRAMO_3_SOPORTE": "Soporte 2",
         "TRAMO_RESERVA": "Zona reserva",
     }
+    tol = float((tcfg.get("planning") or {}).get("zone_hit_tolerance_pct", 0.01))
     hits: List[str] = []
     for tr in plan.get("tranches") or []:
         if tr.get("status") not in ("AVAILABLE", "PENDING"):
@@ -585,7 +588,7 @@ def _check_technical_entry_levels(
         z = tr.get("zone")
         if z and z.get("lower_bound") is not None and z.get("upper_bound") is not None:
             lo, hi = float(z["lower_bound"]), float(z["upper_bound"])
-            if lo * 0.99 <= cur_price <= hi * 1.01:
+            if lo * (1.0 - tol) <= cur_price <= hi * (1.0 + tol):
                 tid = str(tr.get("id") or "zona")
                 tlbl = _TRANCHE_LABELS.get(tid, tid.replace("TRAMO_SOPORTE_", "Soporte "))
                 hits.append(f"{tlbl} ({F.price(lo)}–{F.price(hi)})")
@@ -656,6 +659,120 @@ def _weekly_sma_check(
     }
 
 
+def evaluate_overextension_state(
+    ticker: str,
+    strategy_id: str,
+    vprof: Optional[float],
+    stock_df: Optional[pd.DataFrame],
+    cutoff: str,
+    strat_cfg: Optional[Dict[str, Any]],
+    tech_cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Single shared evaluator for overextension exit monitoring (used by both triggers and UI 360°).
+
+    Combines FAST valuation percentile (`vProf`) with the 2-step technical end-of-trend signal:
+      - Step 1 (preventive partial reduction): earlier technical signal (faster respected MA / structural support / SMA 50d).
+      - Step 2 (definitive exit): loss of the uptrend's respected moving average / trend-broken confirmation.
+    """
+    em = (strat_cfg or {}).get("exit_monitoring") or {}
+    vprof_th = em.get("overextension_vprof_below")
+    sma_w = em.get("overextension_sma_weeks")
+    if vprof_th is None or not sma_w:
+        return {
+            "applicable": False,
+            "status": "not_applicable",
+            "color": "none",
+            "label": "No aplica",
+            "vprof": vprof,
+            "vprof_threshold": None,
+            "sma_weeks": None,
+            "sma_info": None,
+            "te_info": None,
+            "exit_steps": [],
+            "exit_split": None,
+            "exit_split_reason": None,
+            "recommends_technical": False,
+        }
+
+    vprof_th_f = float(vprof_th)
+    sma_w_i = int(sma_w)
+    sma_info = _weekly_sma_check(stock_df, cutoff, sma_w_i)
+    if vprof is None:
+        return {
+            "applicable": True,
+            "status": "unavailable",
+            "color": "none",
+            "label": "Dato no disponible",
+            "reason": "El corte FAST no aporta una valoración comprobada entre empresas rentables.",
+            "vprof": None,
+            "vprof_threshold": vprof_th_f,
+            "sma_weeks": sma_w_i,
+            "sma_info": sma_info,
+            "te_info": None,
+            "exit_steps": [],
+            "exit_split": None,
+            "exit_split_reason": None,
+            "recommends_technical": False,
+        }
+
+    vprof_f = float(vprof)
+    if vprof_f >= vprof_th_f:
+        return {
+            "applicable": True,
+            "status": "ok",
+            "color": "green",
+            "label": "Sin sobreextensión",
+            "reason": f"vProf {vprof_f:.1f} por encima del umbral exigente (< {vprof_th_f:.0f}).",
+            "vprof": vprof_f,
+            "vprof_threshold": vprof_th_f,
+            "sma_weeks": sma_w_i,
+            "sma_info": sma_info,
+            "te_info": None,
+            "exit_steps": [],
+            "exit_split": None,
+            "exit_split_reason": None,
+            "recommends_technical": False,
+        }
+
+    # Valuation is demanding (vProf < threshold): evaluate 2-step technical exit signal
+    te_info = _technical_exit_snapshot(ticker, stock_df, cutoff, strategy_id)
+    atr_pct = float((te_info or {}).get("atr_pct") or 0.0)
+    from src.technical.planner import compute_exit_steps
+
+    exit_plan = compute_exit_steps(te_info or {}, strategy_id, atr_pct=atr_pct, cfg=tech_cfg)
+    if te_info is not None:
+        step2_trig = bool(te_info.get("step2_triggered") or te_info.get("status") == "TREND_BROKEN")
+        step1_trig = bool(te_info.get("step1_triggered") or te_info.get("status") == "EARLY_WARNING")
+    else:
+        # Without OHLCV technical confirmation, stay in watch and prompt running Technical analysis
+        step2_trig = False
+        step1_trig = False
+
+    if step2_trig:
+        status, color, label = "exit_step2", "red", "Salida definitiva (escalón 2)"
+    elif step1_trig:
+        status, color, label = "exit_step1", "amber", "Reducción parcial (escalón 1)"
+    else:
+        status, color, label = "watch", "amber", "Precio exigente · fijar salida en Técnico"
+
+    return {
+        "applicable": True,
+        "status": status,
+        "color": color,
+        "label": label,
+        "vprof": vprof_f,
+        "vprof_threshold": vprof_th_f,
+        "sma_weeks": sma_w_i,
+        "sma_info": sma_info,
+        "te_info": te_info,
+        "atr_pct": atr_pct,
+        "exit_steps": exit_plan["steps"],
+        "exit_split": exit_plan["split"],
+        "exit_split_reason": exit_plan["split_reason"],
+        "recommends_technical": True,
+    }
+
+
 def _evaluate_fast_and_overextension_exit(
     target: Dict[str, Any],
     cutoff: str,
@@ -665,7 +782,7 @@ def _evaluate_fast_and_overextension_exit(
 ) -> List[Dict[str, Any]]:
     """Non-mechanical exit recommendations validated in the 2012-2026 historical study for open Portfolio positions:
       1. FAST deterioration (`combined < 75` for value_investing; failing min_quality or mandate S2 for mid_large/small_cap).
-      2. Overextension (`vProf < threshold` + weekly close < SMA 50w/40w), plus informative watch when only vProf triggers.
+      2. Overextension (`vProf < threshold` -> Technical 2-step exit plan: Step 1 earlier signal, Step 2 definitive trend break).
     """
     if not target.get("in_portfolio") or not strat_cfg or not fast_snap:
         return []
@@ -730,88 +847,101 @@ def _evaluate_fast_and_overextension_exit(
             "recommends_deep": True,
         })
 
-    # 2. Overextension recommendation — Option 2 (vProf -> technical structural support & end-of-trend signal)
-    vprof_th = em.get("overextension_vprof_below")
-    sma_w = em.get("overextension_sma_weeks")
-    if vprof_th is not None and sma_w and scored is not None:
+    # 2. Overextension recommendation — unified 2-step evaluator (vProf -> Technical exit steps)
+    if scored is not None:
         val_d = scored.get("valuation") or {}
         vprof = val_d.get("profitable_score")
-        if vprof is None:
-            events.append({
-                "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_unavailable",
-                "severity": "context", "source": "fast", "event_date": fast_cut,
-                "dedup_key": f"overext_data:{cik}:{sid}:{fast_cut}",
-                "title": f"{ticker}: sobreextensión no evaluable sin vProf",
-                "detail": "El corte FAST no aporta una valoración comprobada entre empresas rentables.",
-                "payload": {"fast_cutoff": fast_cut}, "url": f"/company/{ticker}?strategy={sid}&tab=seguimiento",
-                "recommends_deep": False,
-            })
-        elif float(vprof) < float(vprof_th):
-            sma_info = _weekly_sma_check(stock_df, cutoff, int(sma_w))
-            te_info = _technical_exit_snapshot(ticker, stock_df, cutoff, sid)
+        ov = evaluate_overextension_state(ticker, sid, vprof, stock_df, cutoff, strat_cfg)
+        if ov["applicable"]:
+            sma_info = ov["sma_info"]
+            te_info = ov["te_info"]
             te_status = (te_info or {}).get("status")
-            sup_lvl = (te_info or {}).get("structural_support_level")
-            sup_src = (te_info or {}).get("structural_support_source")
-            sup_txt = (
-                f" Soporte estructural de referencia: {F.price(sup_lvl)} ({sup_src})."
-                if sup_lvl is not None else ""
-            )
-            te_broken = te_status == "TREND_BROKEN"
-            below_sma = bool(sma_info and sma_info["below_sma"])
-            if te_broken:
-                ev_dt = (sma_info or {}).get("date") or cutoff
-                why_parts = []
-                if below_sma and sma_info:
-                    why_parts.append(f"cierre semanal {F.price(sma_info['close'])} < SMA {int(sma_w)}s ({F.price(sma_info['sma'])})")
-                if te_broken and te_info and te_info.get("signals"):
-                    why_parts.append("fin de tendencia técnico (" + "; ".join(te_info["signals"][:2]) + ")")
+            steps = ov["exit_steps"]
+            s1 = steps[0] if len(steps) >= 1 else {}
+            s2 = steps[1] if len(steps) >= 2 else {}
+            ev_dt = (sma_info or {}).get("date") or cutoff
+            base_payload = {
+                **(sma_info or {}),
+                "vprof": ov["vprof"],
+                "vprof_threshold": ov["vprof_threshold"],
+                "fast_cutoff": fast_cut,
+                "trend_exit_status": te_status,
+                "structural_support_level": (te_info or {}).get("structural_support_level"),
+                "trend_exit_signals": list((te_info or {}).get("signals") or []),
+                "exit_split": ov["exit_split"],
+                "exit_split_reason": ov["exit_split_reason"],
+                "exit_steps": steps,
+                "recommends_technical": ov["recommends_technical"],
+            }
+            if ov["status"] == "unavailable":
+                events.append({
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_unavailable",
+                    "severity": "context", "source": "fast", "event_date": fast_cut,
+                    "dedup_key": f"overext_data:{cik}:{sid}:{fast_cut}",
+                    "title": f"{ticker}: sobreextensión no evaluable sin vProf",
+                    "detail": "El corte FAST no aporta una valoración comprobada entre empresas rentables.",
+                    "payload": {"fast_cutoff": fast_cut}, "url": f"/company/{ticker}?strategy={sid}&tab=seguimiento",
+                    "recommends_deep": False,
+                })
+            elif ov["status"] == "exit_step2":
+                s2_lvl = f" ({F.price(s2['trigger_level'])})" if s2.get("trigger_level") is not None else ""
+                s2_ref = s2.get("reference") or f"SMA {ov['sma_weeks']} semanas"
+                s2_pct = f"{s2.get('share_pct', 0.5):.0%}"
                 events.append({
                     "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_exit",
                     "severity": "trigger", "source": "market", "event_date": ev_dt,
                     "dedup_key": f"overext_exit:{cik}:{sid}:{ev_dt[:7]}",
-                    "title": f"{ticker}: sobreextensión y fin de tendencia (vProf {float(vprof):.1f} < {float(vprof_th):.0f})",
+                    "title": f"{ticker}: sobreextensión y fin de tendencia — escalón 2 ({s2_pct} restante)",
                     "detail": (
-                        f"Valoración entre rentables en percentil {float(vprof):.1f} (umbral < {float(vprof_th):.0f}, corte FAST {fast_cut}) "
-                        f"con señal técnica confirmada: {'; '.join(why_parts)}.{sup_txt} "
-                        "Aviso no mecánico: conviene revisar el margen de seguridad y el plan de salida en la pestaña Técnico."
+                        f"Valoración entre rentables en percentil {ov['vprof']:.1f} (< {ov['vprof_threshold']:.0f}, corte FAST {fast_cut}) "
+                        f"y pérdida de la señal técnica definitiva respetada en la tendencia: {s2_ref}{s2_lvl}. "
+                        f"Reparto sugerido ({ov['exit_split_reason']}): salida definitiva del {s2_pct} restante. "
+                        "Aviso no mecánico: revisa la salida en la pestaña Técnico."
                     ),
-                    "payload": {
-                        **(sma_info or {}),
-                        "vprof": float(vprof),
-                        "vprof_threshold": float(vprof_th),
-                        "fast_cutoff": fast_cut,
-                        "trend_exit_status": te_status,
-                        "structural_support_level": sup_lvl,
-                        "trend_exit_signals": list((te_info or {}).get("signals") or []),
-                    },
+                    "payload": base_payload,
                     "url": f"/company/{ticker}?tab=tecnico&strategy={sid}",
                     "recommends_deep": False,
                 })
-            else:
-                early_txt = (
-                    f" Agotamiento técnico temprano detectado ({'; '.join(te_info['signals'][:2])})."
-                    if te_status == "EARLY_WARNING" and te_info and te_info.get("signals")
-                    else ""
+            elif ov["status"] == "exit_step1":
+                s1_lvl = f" ({F.price(s1['trigger_level'])})" if s1.get("trigger_level") is not None else ""
+                s1_ref = s1.get("reference") or "señal técnica previa"
+                s1_pct = f"{s1.get('share_pct', 0.5):.0%}"
+                s2_lvl = f" ({F.price(s2['trigger_level'])})" if s2.get("trigger_level") is not None else ""
+                s2_ref = s2.get("reference") or f"SMA {ov['sma_weeks']} semanas"
+                events.append({
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_step1",
+                    "severity": "trigger", "source": "market", "event_date": ev_dt,
+                    "dedup_key": f"overext_step1:{cik}:{sid}:{ev_dt[:7]}",
+                    "title": f"{ticker}: sobreextensión — primer escalón de salida ({s1_pct})",
+                    "detail": (
+                        f"Valoración entre rentables en percentil {ov['vprof']:.1f} (< {ov['vprof_threshold']:.0f}, corte FAST {fast_cut}) "
+                        f"con señal técnica previa activada: {s1_ref}{s1_lvl}. "
+                        f"Reparto sugerido ({ov['exit_split_reason']}): reducir {s1_pct} y vigilar la salida definitiva en {s2_ref}{s2_lvl}."
+                    ),
+                    "payload": base_payload,
+                    "url": f"/company/{ticker}?tab=tecnico&strategy={sid}",
+                    "recommends_deep": False,
+                })
+            elif ov["status"] == "watch":
+                s1_txt = (
+                    f" Escalón 1 ({s1.get('share_pct', 0.5):.0%}): {s1.get('reference')} ({F.price(s1['trigger_level'])})."
+                    if s1.get("trigger_level") is not None else ""
+                )
+                s2_txt = (
+                    f" Escalón 2 definitivo ({s2.get('share_pct', 0.5):.0%}): {s2.get('reference')} ({F.price(s2['trigger_level'])})."
+                    if s2.get("trigger_level") is not None else ""
                 )
                 events.append({
                     "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_watch",
-                    "severity": "context", "source": "market", "event_date": (sma_info or {}).get("date") or cutoff,
+                    "severity": "context", "source": "market", "event_date": ev_dt,
                     "dedup_key": f"overext_watch:{cik}:{sid}:{fast_cut}",
-                    "title": f"{ticker}: valoración exigente (vProf {float(vprof):.1f} < {float(vprof_th):.0f}) — fijar soporte en Técnico",
+                    "title": f"{ticker}: valoración exigente (vProf {ov['vprof']:.1f} < {ov['vprof_threshold']:.0f}) — fijar salida en Técnico",
                     "detail": (
-                        f"Valoración entre rentables ({float(vprof):.1f}) en zona exigente (< {float(vprof_th):.0f}); "
-                        f"el análisis técnico aún no confirma pérdida de tendencia.{sup_txt}{early_txt} "
-                        "Conviene ejecutar el análisis técnico para fijar el soporte estructural de salida y vigilar el fin de tendencia."
+                        f"Valoración entre rentables ({ov['vprof']:.1f}) en zona exigente (< {ov['vprof_threshold']:.0f}); "
+                        f"la tendencia alcista sigue vigente.{s1_txt}{s2_txt} "
+                        "Conviene ejecutar el análisis técnico para confirmar los 2 escalones de salida."
                     ),
-                    "payload": {
-                        **(sma_info or {}),
-                        "vprof": float(vprof),
-                        "vprof_threshold": float(vprof_th),
-                        "fast_cutoff": fast_cut,
-                        "trend_exit_status": te_status,
-                        "structural_support_level": sup_lvl,
-                        "recommends_technical": True,
-                    },
+                    "payload": base_payload,
                     "url": f"/company/{ticker}?tab=tecnico&strategy={sid}",
                     "recommends_deep": False,
                 })
@@ -838,7 +968,10 @@ def _technical_exit_snapshot(
 
         df_d = sub.rename(columns={"date": "datetime"})
         df_d["datetime"] = pd.to_datetime(df_d["datetime"])
-        return build_technical_profile(ticker, df_d, pd.DataFrame(), cutoff, strategy_id=strategy_id)["trend_exit"]
+        prof = build_technical_profile(ticker, df_d, pd.DataFrame(), cutoff, strategy_id=strategy_id)
+        te = dict(prof["trend_exit"])
+        te["atr_pct"] = float((prof.get("volatility") or {}).get("atr14_pct") or 0.0)
+        return te
     except (ValueError, KeyError) as exc:
         logger.warning("Cannot evaluate technical exit for %s: %s", ticker, exc)
         return None
@@ -1347,6 +1480,16 @@ def evaluate_triggers(
             ["review_run_id", "cik", "strategy_id"],
         )
 
+    from src.labels import strategy_label as _strat_lbl
+    _tk_counts: Dict[str, int] = {}
+    for _t in targets:
+        _tk_counts[_t["ticker"]] = _tk_counts.get(_t["ticker"], 0) + 1
+
+    def _fmt_item(x: Dict[str, Any]) -> str:
+        if _tk_counts.get(x["ticker"], 0) > 1 and x.get("strategy_id"):
+            return f"{x['ticker']} ({_strat_lbl(x['strategy_id'])})"
+        return x["ticker"]
+
     conn.execute(
         "UPDATE review_run SET finished_at=?, price_only_count=?, deep_required_count=?, unchanged_count=?, summary_json=? WHERE id=?",
         (
@@ -1355,9 +1498,11 @@ def evaluate_triggers(
             len(deep_req_list),
             unchanged_cnt,
             json.dumps({
-                "price_only": [x["ticker"] for x in price_only_list],
-                "entry_level_hit": [x["ticker"] for x in entry_hit_list],
-                "deep_required": [x["ticker"] for x in deep_req_list],
+                "price_only": [_fmt_item(x) for x in price_only_list],
+                "entry_level_hit": [_fmt_item(x) for x in entry_hit_list],
+                "deep_required": [_fmt_item(x) for x in deep_req_list],
+                "unique_tickers": len({t["cik"] for t in targets}),
+                "total_pairs": len(targets),
             }, ensure_ascii=False),
             review_run_id,
         ),

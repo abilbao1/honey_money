@@ -276,8 +276,11 @@ def s_curve_from_share_target(rev0: float, sector_rev0: float, sector_g: float,
     """Deterministic logistic S-curve given current company revenue, SEC listed sector size/growth,
     and target share at Year `horizon`. Computes year-by-year growth (A1..A5), 5y CAGR, and Year-5
     / saturated long-run growth."""
+    th = (_tri_cfg().get("terminal_hints") or {})
     if rev0 <= 0 or sector_rev0 <= 0:
-        return {"cagr_5y": sector_g, "year5_growth": sector_g, "terminal_hint": min(0.03, max(-0.02, sector_g)), "path": []}
+        lo_fb = float(th.get("fallback_min_rate", -0.02))
+        hi_h = float(th.get("max_hint_rate", 0.03))
+        return {"cagr_5y": sector_g, "year5_growth": sector_g, "terminal_hint": min(hi_h, max(lo_fb, sector_g)), "path": []}
     s0 = max(1e-5, min(0.95, rev0 / sector_rev0))
     s_tgt = max(1e-5, min(0.90, target_share_5y))
     # Smooth logit trajectory from s0 to s_tgt over `horizon` years (natural logistic S-curve)
@@ -301,9 +304,9 @@ def s_curve_from_share_target(rev0: float, sector_rev0: float, sector_g: float,
         rev_prev = rev_t
     cagr = (rev_prev / rev0) ** (1.0 / horizon) - 1.0
     y5_g = path[-1]["growth"] if path else sector_g
-    # Long-run terminal hint: as share movement tapers, company converges toward sector growth capped at [-2.5%, +3.0%]
+    # Long-run terminal hint: as share movement tapers, company converges toward sector growth
     term_raw = 0.65 * sector_g + 0.35 * y5_g
-    term_hint = max(-0.025, min(0.03, term_raw))
+    term_hint = max(float(th.get("min_rate", -0.025)), min(float(th.get("max_hint_rate", 0.03)), term_raw))
     return {
         "share0": s0,
         "target_share_5y": s_tgt,
@@ -477,6 +480,7 @@ def historical_analogs(cik: str, rev0: float, g1: Optional[float], g3: Optional[
     paths = [r["path5"] for r in top if r["path5"] is not None]
     curve5 = [statistics.median(p[i] for p in paths) for i in range(5)] if len(paths) >= 10 else None
     y5_med = curve5[-1] if curve5 else statistics.median(c5s)
+    th = (_tri_cfg().get("terminal_hints") or {})
     return {
         "mode": mode,
         "k": len(top),
@@ -487,7 +491,7 @@ def historical_analogs(cik: str, rev0: float, g1: Optional[float], g3: Optional[
         "cagr_5y_p75": c5s[int(0.75 * len(c5s))],
         "curve5": curve5,
         "year5_median_growth": y5_med,
-        "terminal_hint": max(-0.025, min(0.03, y5_med)),
+        "terminal_hint": max(float(th.get("min_rate", -0.025)), min(float(th.get("max_hint_rate", 0.03)), y5_med)),
     }
 
 
@@ -735,25 +739,34 @@ def assemble(bu_py: Dict[str, Any], bu_llm: Optional[Dict[str, Any]],
     spread = (max(points) - min(points)) if len(points) >= 2 else 0.0
     high_disc = spread >= float(_tri_cfg()["discrepancy_high_pts"])
 
-    # Data-anchored terminal growth hints for bear / base / bull
-    # Base caps at 2.5% (long-run nominal GDP anchor); bull graduates smoothly up to 3.2% so
-    # different sectors/analogs do not collide at the exact same ceiling.
+    # Data-anchored terminal growth hints for bear / base / bull (from config/deep.json)
+    th = (_tri_cfg().get("terminal_hints") or {})
+    min_r = float(th.get("min_rate", -0.025))
+    max_base = float(th.get("max_base_rate", 0.025))
+    max_bull = float(th.get("max_bull_rate", 0.032))
+    def_mid = float(th.get("default_mid_rate", 0.015))
+    bear_off = float(th.get("bear_offset", 0.02))
+    bear_gap = float(th.get("bear_min_gap", 0.005))
+    bull_gap = float(th.get("bull_min_gap", 0.004))
+    bull_def = float(th.get("bull_default_offset", 0.007))
+    bull_sb = float(th.get("bull_slope_base", 0.018))
+    bull_sf = float(th.get("bull_slope_factor", 0.20))
+
     term_refs = [x for x in (w2_term, w3_term) if x is not None]
-    raw_mid = statistics.mean(term_refs) if term_refs else 0.015
-    term_mid = max(-0.025, min(0.025, raw_mid))
-    term_bear = (td_curves["bear"]["terminal_hint"] if "bear" in td_curves else max(-0.025, term_mid - 0.02))
-    term_bear = max(-0.025, min(term_bear, term_mid - 0.005))
+    raw_mid = statistics.mean(term_refs) if term_refs else def_mid
+    term_mid = max(min_r, min(max_base, raw_mid))
+    term_bear = (td_curves["bear"]["terminal_hint"] if "bear" in td_curves else max(min_r, term_mid - bear_off))
+    term_bear = max(min_r, min(term_bear, term_mid - bear_gap))
     bull_refs = []
     if "bull" in td_curves and td_curves["bull"].get("year5_growth") is not None:
         bull_refs.append(td_curves["bull"]["year5_growth"])
     if hist and hist.get("cagr_5y_p75") is not None:
         bull_refs.append(0.5 * hist["cagr_5y_p75"])
     if bull_refs:
-        # Graduate smoothly between 2.2% and 3.2% for faster sectors/analogs (vs hard 3.0% clamp)
-        raw_bull = max(raw_mid + 0.004, min(0.032, 0.018 + 0.20 * max(0.0, statistics.mean(bull_refs))))
-        term_bull = max(term_mid + 0.004, min(0.032, raw_bull))
+        raw_bull = max(raw_mid + bull_gap, min(max_bull, bull_sb + bull_sf * max(0.0, statistics.mean(bull_refs))))
+        term_bull = max(term_mid + bull_gap, min(max_bull, raw_bull))
     else:
-        term_bull = max(term_mid + 0.004, min(0.032, term_mid + 0.007))
+        term_bull = max(term_mid + bull_gap, min(max_bull, term_mid + bull_def))
 
     return {
         "bottom_up": {"python": bu_py, "llm": bu_llm, "y1": w1_y1, "y2": w1_y2, "cagr_2y": w1_cagr2},

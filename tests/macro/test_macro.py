@@ -248,7 +248,16 @@ def test_credit_direction_short_rates_iwm_qqq_pullback_and_internal_thermometer(
                                 "selected_count": 1, "manual_eligible_count": 4, "deep_analysed": 2, "deep_weighted_return_median": 0.16,
                                 "deep_asymmetry_median": 0.55},
     }
-    snap_int = engine.evaluate(neutral_series, "2026-11-27", internal=internal, cfg=cfg)
+    # By default (v2.3.0+), internal thermometer is disabled so allocation depends purely on market signals
+    snap_default = engine.evaluate(neutral_series, "2026-11-27", internal=internal, cfg=cfg)
+    assert snap_default["allocation"]["suggested_weights"] == cfg["allocation"]["base_weights"]
+    assert not any("Termómetro interno" in r for r in snap_default["allocation"]["reasons"])
+
+    # When explicitly enabled in config, internal thermometer adjusts weights as configured
+    import copy
+    cfg_on = copy.deepcopy(cfg)
+    cfg_on["allocation"]["internal_thermometer"]["enabled"] = True
+    snap_int = engine.evaluate(neutral_series, "2026-11-27", internal=internal, cfg=cfg_on)
     w_int = snap_int["allocation"]["suggested_weights"]
     assert w_int["SMALL_CAP_ASYMMETRY"] > cfg["allocation"]["base_weights"]["SMALL_CAP_ASYMMETRY"]
     assert w_int["VALUE_INVESTING"] < cfg["allocation"]["base_weights"]["VALUE_INVESTING"]
@@ -307,21 +316,27 @@ def test_mid_large_compounders_no_high_real_rate_penalty_but_react_to_rate_veloc
     assert snap_vel["rates"]["real_trend_3m"] == "subiendo"
     assert snap_vel["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] < cfg["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"]
 
-    # 3. QQQ -18% pullback + attractive FAST Top-15 valuation (>=85) boosts compounders; stretched FAST (<55) trims them
+    # 3. QQQ -18% pullback boosts compounders from market alone; internal FAST valuation only acts when enabled
     qqq_dip = dict(base_neutral)
     qqq_dip["us10y_real"] = _make_series([1.2] * n)
     qqq_dip["qqq"] = _make_series([500.0] * (n - 30) + [500.0 - 90.0 * i / 29 for i in range(30)])
     int_att = {"MID_LARGE_COMPOUNDER": {"strategy_version": "4.0.0", "data_cutoff": "2026-11-22", "survivors": 300,
                                         "selected_count": 2, "manual_eligible_count": 10, "selected_valuation_median": 88.0,
                                         "deep_analysed": 0, "deep_weighted_return_median": None}}
-    snap_dip = engine.evaluate(qqq_dip, "2026-11-27", internal=int_att, cfg=cfg)
-    assert snap_dip["tactical"]["qqq_state"] == "correccion"
+    snap_dip_mkt = engine.evaluate(qqq_dip, "2026-11-27", internal=int_att, cfg=cfg)
+    assert snap_dip_mkt["tactical"]["qqq_state"] == "correccion"
+    assert snap_dip_mkt["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] > cfg["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"]
+
+    import copy
+    cfg_on = copy.deepcopy(cfg)
+    cfg_on["allocation"]["internal_thermometer"]["enabled"] = True
+    snap_dip = engine.evaluate(qqq_dip, "2026-11-27", internal=int_att, cfg=cfg_on)
     assert snap_dip["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] >= 0.48
 
     int_str = {"MID_LARGE_COMPOUNDER": {"strategy_version": "4.0.0", "data_cutoff": "2026-11-22", "survivors": 300,
                                         "selected_count": 0, "manual_eligible_count": 5, "selected_valuation_median": 48.0,
                                         "deep_analysed": 0, "deep_weighted_return_median": None}}
-    snap_str = engine.evaluate({**base_neutral, "us10y_real": _make_series([1.2] * n)}, "2026-11-27", internal=int_str, cfg=cfg)
+    snap_str = engine.evaluate({**base_neutral, "us10y_real": _make_series([1.2] * n)}, "2026-11-27", internal=int_str, cfg=cfg_on)
     assert snap_str["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] < cfg["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"]
 
 

@@ -58,7 +58,7 @@
   <div class="col-lg-8">
     <div class="card mb-3">
       <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <h3 class="card-title m-0">Opciones que cumplen todos tus criterios hoy ({{ r.eligible|length }})</h3>
+        <h3 class="card-title m-0">Opciones que cumplen tus criterios hoy ({{ r.eligible|length }})</h3>
         <span class="text-secondary small">Ordenadas por rentabilidad esperada hoy</span>
       </div>
 
@@ -238,6 +238,11 @@
       return { name: b.label, value: Number(v.toFixed(1)) };
     }).filter(function(d) { return d.value > 0; });
     if (!data.length) return;
+    if (el.clientWidth === 0) {
+      requestAnimationFrame(render);
+      return;
+    }
+    var singleSlice = data.length === 1;
     chart = echarts.init(el);
     chart.setOption({
       backgroundColor: "transparent",
@@ -250,10 +255,21 @@
       legend: { bottom: 0, textStyle: { color: dark ? "#cbd5e1" : "#4e4840", fontSize: 10 }, itemWidth: 9, itemHeight: 9 },
       series: [{
         type: "pie",
-        radius: ["50%", "78%"],
+        radius: ["52%", "78%"],
         center: ["50%", "42%"],
-        itemStyle: { borderColor: dark ? "#171c19" : "#ffffff", borderWidth: 2, borderRadius: 4 },
-        label: { show: false },
+        itemStyle: {
+          borderColor: dark ? "#171c19" : "#ffffff",
+          borderWidth: singleSlice ? 0 : 2,
+          borderRadius: singleSlice ? 0 : 4
+        },
+        label: singleSlice ? {
+          show: true,
+          position: "center",
+          formatter: data[0].value + "%",
+          fontSize: 16,
+          fontWeight: 700,
+          color: dark ? "#f1eee7" : "#1b1916"
+        } : { show: false },
         color: ["#166534", "#b47818", "#0f766e", "#64748b", "#2563eb"],
         data: data
       }]

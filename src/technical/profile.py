@@ -246,10 +246,11 @@ def calculate_trend_exit(
     mdi = float(last["adx14_minus_di"]) if pd.notna(last.get("adx14_minus_di")) else 0.0
     ud_vol = float(last["up_down_volume_ratio_20d"]) if pd.notna(last.get("up_down_volume_ratio_20d")) else 1.0
 
-    # Weekly SMA 40w and 50w on complete weekly closes
+    # Weekly closes + respected-uptrend moving average detection
     wk_close = None
     sma_40w = None
     sma_50w = None
+    wc = pd.Series(dtype=float)
     if df_weekly is not None and not df_weekly.empty and "close" in df_weekly.columns:
         wc = pd.to_numeric(df_weekly["close"], errors="coerce").dropna()
         if not wc.empty:
@@ -260,11 +261,57 @@ def calculate_trend_exit(
                 sma_50w = round(float(wc.tail(50).mean()), 2)
 
     active_sma = sma_50w if active_w == 50 else sma_40w
-    if active_sma is None and df_weekly is not None and not df_weekly.empty and "close" in df_weekly.columns:
-        wc = pd.to_numeric(df_weekly["close"], errors="coerce").dropna()
-        if len(wc) >= active_w:
-            active_sma = round(float(wc.tail(active_w).mean()), 2)
+    if active_sma is None and len(wc) >= active_w:
+        active_sma = round(float(wc.tail(active_w).mean()), 2)
     below_active_sma = bool(wk_close is not None and active_sma is not None and wk_close < active_sma)
+
+    # Identify the moving average empirically respected during the uptrend (definitive exit signal)
+    cand_ws = sorted({int(w) for w in (te.get("candidate_sma_weeks") or [10, 20, 30, 40, 50])} | {active_w})
+    look_w = int(te.get("uptrend_lookback_weeks", 36))
+    min_resp_share = float(te.get("min_respected_share", 0.80))
+    max_breaches = int(te.get("max_breaches_respected", 2))
+    respected_candidates: List[Dict[str, Any]] = []
+    if len(wc) >= 12:
+        # Exclude the most recent completed week when judging whether the trend respected the MA prior to any break
+        hist_wc = wc.iloc[:-1] if len(wc) > 12 else wc
+        for w in cand_ws:
+            if len(wc) < w + 4:
+                continue
+            roll_full = wc.rolling(w).mean()
+            roll_hist = hist_wc.rolling(w).mean().dropna().tail(look_w)
+            if len(roll_hist) < 8:
+                continue
+            aligned_c = hist_wc.loc[roll_hist.index]
+            above_mask = aligned_c >= roll_hist
+            share = float(above_mask.mean())
+            breaches = int((~above_mask).sum())
+            rising = bool(float(roll_hist.iloc[-1]) >= float(roll_hist.iloc[0]) * 0.99)
+            cur_lvl = round(float(roll_full.iloc[-1]), 2) if pd.notna(roll_full.iloc[-1]) else None
+            if cur_lvl is not None and share >= min_resp_share and breaches <= max_breaches and rising:
+                respected_candidates.append({
+                    "weeks": w,
+                    "level": cur_lvl,
+                    "respected_share": round(share, 3),
+                    "breaches": breaches,
+                    "label": f"SMA {w} semanas",
+                })
+    # Definitive signal: tightest respected weekly MA of the uptrend (preferring >= 20w if available so 10w can serve as Step 1)
+    definitive_ref = None
+    if respected_candidates:
+        med_or_long = [x for x in respected_candidates if x["weeks"] >= 20]
+        definitive_ref = med_or_long[0] if med_or_long else respected_candidates[-1]
+    elif active_sma is not None:
+        definitive_ref = {
+            "weeks": active_w,
+            "level": active_sma,
+            "respected_share": None,
+            "breaches": None,
+            "label": f"SMA {active_w} semanas (referencia de estrategia)",
+        }
+
+    definitive_level = definitive_ref["level"] if definitive_ref else None
+    definitive_label = definitive_ref["label"] if definitive_ref else None
+    below_definitive = bool(wk_close is not None and definitive_level is not None and wk_close < definitive_level)
 
     # Structural support reference (Option 2): prefer nearest STRONG/MEDIUM support below price, else nearest support or last LOW pivot
     strong_sups = [z for z in supports if z.get("strength") in ("STRONG", "MEDIUM")]
@@ -306,9 +353,13 @@ def calculate_trend_exit(
             f"Secuencia de máximos y mínimos decrecientes (pérdida de mínimo relevante {low_pivots[-1]['pivot_price']:.2f} $)"
         )
 
-    # Pillar 2: Weekly close below strategy trend moving average
-    pillar_weekly_sma = below_active_sma
-    if pillar_weekly_sma:
+    # Pillar 2: Weekly close below respected uptrend MA (or strategy weekly SMA fallback)
+    pillar_weekly_sma = below_definitive or below_active_sma
+    if below_definitive and definitive_ref is not None:
+        signals.append(
+            f"Cierre semanal ({wk_close:.2f} $) por debajo de la señal respetada en la tendencia: {definitive_ref['label']} ({definitive_level:.2f} $)"
+        )
+    elif below_active_sma:
         signals.append(
             f"Cierre semanal ({wk_close:.2f} $) por debajo de la SMA {active_w} semanas ({active_sma:.2f} $)"
         )
@@ -326,7 +377,7 @@ def calculate_trend_exit(
         signals.append(f"Bajo SMA 50d descendente ({s50:.2f} $) con " + " y ".join(why))
 
     n_pillars = int(pillar_structure) + int(pillar_weekly_sma) + int(pillar_momentum)
-    if n_pillars >= 2 or (pillar_weekly_sma and lower_high):
+    if n_pillars >= 2 or (below_definitive and (lower_high or (definitive_ref and definitive_ref.get("respected_share") is not None))) or (pillar_weekly_sma and lower_high):
         status = "TREND_BROKEN"
     elif n_pillars == 1 or (lower_high and below_falling_s50):
         status = "EARLY_WARNING"
@@ -334,6 +385,39 @@ def calculate_trend_exit(
             signals.append(f"Máximo decreciente con precio bajo SMA 50d descendente ({s50:.2f} $)")
     else:
         status = "INTACT"
+
+    # 2-step technical exit levels:
+    # Step 1 (earlier technical signal above the definitive level): faster respected weekly MA, nearest structural support, or SMA 50d
+    step2_level = definitive_level if definitive_level is not None else struct_sup_lvl
+    step2_ref = (
+        f"{definitive_label}" + (f" (respetada {definitive_ref['respected_share']:.0%} del tramo alcista)" if definitive_ref and definitive_ref.get("respected_share") else "")
+        if definitive_level is not None else (struct_sup_src or "soporte estructural")
+    )
+    faster_respected = [
+        x for x in respected_candidates
+        if definitive_ref and x["weeks"] < definitive_ref["weeks"] and (step2_level is None or x["level"] > step2_level * 1.01)
+    ]
+    step1_level = None
+    step1_ref = None
+    if faster_respected:
+        fr0 = faster_respected[0]
+        step1_level = fr0["level"]
+        step1_ref = f"{fr0['label']} (señal previa respetada {fr0['respected_share']:.0%})"
+    elif struct_sup_lvl is not None and (step2_level is None or struct_sup_lvl > step2_level * 1.01):
+        step1_level = struct_sup_lvl
+        step1_ref = struct_sup_src
+    elif s50 is not None and (step2_level is None or s50 > step2_level * 1.01):
+        step1_level = round(s50, 2)
+        step1_ref = "SMA 50 sesiones (tendencia intermedia)"
+    elif struct_sup_lvl is not None:
+        step1_level = struct_sup_lvl
+        step1_ref = struct_sup_src
+
+    step1_triggered = bool(
+        status in ("EARLY_WARNING", "TREND_BROKEN")
+        or (step1_level is not None and c < step1_level)
+    )
+    step2_triggered = bool(status == "TREND_BROKEN" or below_definitive)
 
     return {
         "status": status,
@@ -348,8 +432,16 @@ def calculate_trend_exit(
         "below_sma_40w": bool(wk_close is not None and sma_40w is not None and wk_close < sma_40w),
         "below_sma_50w": bool(wk_close is not None and sma_50w is not None and wk_close < sma_50w),
         "below_strategy_sma": below_active_sma,
+        "respected_trend_signal": definitive_ref,
+        "below_definitive_signal": below_definitive,
         "structural_support_level": struct_sup_lvl,
         "structural_support_source": struct_sup_src,
+        "step1_level": step1_level,
+        "step1_reference": step1_ref,
+        "step1_triggered": step1_triggered,
+        "step2_level": step2_level,
+        "step2_reference": step2_ref,
+        "step2_triggered": step2_triggered,
         "lower_high_detected": lower_high,
         "lower_low_break": lower_low_break,
     }

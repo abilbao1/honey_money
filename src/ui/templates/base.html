@@ -37,12 +37,13 @@
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <link rel="stylesheet" href="/static/vendor/tabler.min.css" />
   <link rel="stylesheet" href="/static/vendor/tabulator_bootstrap5.min.css" />
-  <link rel="stylesheet" href="/static/app.css?v=9" />
+  <link rel="stylesheet" href="/static/app.css?v=10" />
   <script>
     (function() {
       var saved = localStorage.getItem("federales-bs-theme");
       var theme = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.setAttribute("data-bs-theme", theme);
+      document.documentElement.style.colorScheme = theme;
     })();
   </script>
 </head>
@@ -158,18 +159,30 @@
   <script>
     (function() {
       var btn = document.getElementById("theme-toggle-btn");
+      function applyTheme(next) {
+        document.documentElement.setAttribute("data-bs-theme", next);
+        document.documentElement.style.colorScheme = next;
+        if (document.body) {
+          document.body.setAttribute("data-bs-theme", next);
+          // Force immediate style recalculation so custom properties & Tabler surfaces repaint without reload
+          void document.body.offsetHeight;
+        }
+      }
       function updateLabel() {
         var cur = document.documentElement.getAttribute("data-bs-theme") || "light";
         btn.textContent = cur === "dark" ? "Modo claro" : "Modo oscuro";
       }
+      applyTheme(document.documentElement.getAttribute("data-bs-theme") || "light");
       updateLabel();
       btn.addEventListener("click", function() {
         var cur = document.documentElement.getAttribute("data-bs-theme") || "light";
         var next = cur === "dark" ? "light" : "dark";
-        document.documentElement.setAttribute("data-bs-theme", next);
         localStorage.setItem("federales-bs-theme", next);
+        applyTheme(next);
         updateLabel();
-        window.dispatchEvent(new CustomEvent("federales:theme", { detail: { theme: next } }));
+        requestAnimationFrame(function() {
+          window.dispatchEvent(new CustomEvent("federales:theme", { detail: { theme: next } }));
+        });
       });
     })();
   </script>

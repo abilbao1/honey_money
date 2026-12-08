@@ -112,6 +112,18 @@ def active_versions() -> Dict[str, Any]:
     except Exception:
         pass
 
+    deep_prof_v: Dict[str, str] = {}
+    deep_prof_dir = REPO_ROOT / "config" / "deep_strategies"
+    if deep_prof_dir.is_dir():
+        for p in sorted(deep_prof_dir.glob("*.json")):
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                sid = str(raw.get("strategy_id") or "").upper()
+                if sid:
+                    deep_prof_v[sid] = str(raw.get("version") or "")
+            except Exception:
+                continue
+
     tech_cfg_v = ""
     try:
         tech_cfg_v = str(json.loads((REPO_ROOT / "config" / "technical.json").read_text(encoding="utf-8")).get("version") or "")
@@ -127,6 +139,7 @@ def active_versions() -> Dict[str, Any]:
     return {
         "fast": fast_v,
         "deep": deep_cfg_v,
+        "deep_profiles": deep_prof_v,
         "technical": tech_cfg_v,
         "macro": macro_cfg_v,
     }
@@ -289,6 +302,11 @@ def sync_pair_state(
     in_prog_aid = int(in_prog["id"]) if in_prog else None
     deep_cutoff = cur_deep["cutoff"] if cur_deep else None
     deep_cfg_ver = cur_deep["deep_config_version"] if cur_deep else None
+    deep_prof_ver = (
+        cur_deep["deep_profile_version"]
+        if (cur_deep and "deep_profile_version" in cur_deep.keys() and cur_deep["deep_profile_version"])
+        else None
+    )
     deep_strat_ver = cur_deep["fast_strategy_version"] if cur_deep else None
     deep_mode = cur_deep["mode"] if cur_deep else None
     deep_facts_as_of = (cur_deep["facts_as_of"] or cur_deep["cutoff"]) if cur_deep else None
@@ -354,7 +372,10 @@ def sync_pair_state(
     )
     deep_stale = bool(cur_aid is not None and deep_age is not None and deep_age > deep_max)
     deep_ver_outdated = bool(
-        cur_aid is not None and version_outdated(deep_strat_ver, vers["fast"].get(sid))
+        cur_aid is not None and (
+            version_outdated(deep_cfg_ver, vers["deep"])
+            or version_outdated(deep_prof_ver, (vers.get("deep_profiles") or {}).get(sid))
+        )
     )
 
     tech_age = _days_between(tech_cutoff, today)
@@ -370,13 +391,19 @@ def sync_pair_state(
             "AND recommends_deep = 1 AND status IN ('unread', 'read')",
             (ck, sid),
         ).fetchone()[0])
-        # Also check latest review alert >= 2 on this analysis
+        # Also check latest review thesis/alert gate using the single shared contract
         rev = conn.execute(
-            "SELECT alert_level, thesis_state FROM review WHERE analysis_id = ? ORDER BY cutoff DESC, id DESC LIMIT 1",
+            "SELECT alert_level, thesis_state, alert_cause FROM review WHERE analysis_id = ? ORDER BY cutoff DESC, id DESC LIMIT 1",
             (cur_aid,),
         ).fetchone()
-        if rev and (int(rev["alert_level"] or 0) >= 2 or str(rev["thesis_state"] or "") in ("debilitada", "rota")):
-            open_deep_triggers = max(open_deep_triggers, 1)
+        if rev:
+            from src.technical.planner import evaluate_thesis_entry_gate
+
+            gate = evaluate_thesis_entry_gate(
+                rev["thesis_state"], rev["alert_level"], rev["alert_cause"], pending_review=False
+            )
+            if gate["fundamental_blocked"]:
+                open_deep_triggers = max(open_deep_triggers, 1)
 
     needs_deep_review = 1 if (cur_aid is not None and (open_deep_triggers > 0 or deep_stale)) else 0
 
@@ -431,6 +458,7 @@ def sync_pair_state(
         "in_progress_analysis_id": in_prog_aid,
         "deep_cutoff": deep_cutoff,
         "deep_config_version": deep_cfg_ver,
+        "deep_profile_version": deep_prof_ver,
         "deep_strategy_version": deep_strat_ver,
         "deep_mode": deep_mode,
         "deep_facts_as_of": deep_facts_as_of,
@@ -507,7 +535,10 @@ def enrich_state_row(
     )
     deep_expired = bool(row.get("current_analysis_id") and deep_age is not None and deep_age > deep_max)
     deep_ver_old = bool(
-        row.get("current_analysis_id") and version_outdated(row.get("deep_strategy_version"), vers["fast"].get(sid))
+        row.get("current_analysis_id") and (
+            version_outdated(row.get("deep_config_version"), vers["deep"])
+            or version_outdated(row.get("deep_profile_version"), (vers.get("deep_profiles") or {}).get(sid))
+        )
     )
 
     tech_age = _days_between(row.get("technical_cutoff"), today)
@@ -767,7 +798,11 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
             })
 
     # 3 & 4 & 5. Per-company tasks from company_strategy_state (targeted queries: avoid hydrating 1,300+ rows)
+    from src.portfolio.config import load as load_portfolio_cfg
+
+    near_ceiling_mult = 1.0 + float((load_portfolio_cfg().get("watchlist") or {}).get("near_ceiling_pct", 0.05))
     deep_states = list_states(conn, with_deep_only=True, as_of=today)
+    deep_states_by_pair = {(s["cik"], s["strategy_id"]): s for s in deep_states}
     auto_cand_rows = conn.execute(
         "SELECT s.cik, s.strategy_id, c.ticker "
         "FROM company_strategy_state s JOIN company c ON c.cik = s.cik "
@@ -823,7 +858,7 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                         num_w["wv"] if num_w else None,
                     ) if x is not None and float(x) > 0
                 ]
-                if cur_px and ceils and cur_px > min(ceils) * 1.05:
+                if cur_px and ceils and cur_px > min(ceils) * near_ceiling_mult:
                     skip_far_above = True
             if not skip_far_above:
                 tasks.append({
@@ -851,6 +886,74 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
             "url": "/fast",
             "cta": "Ver candidatas en FAST",
         })
+
+    # 5b. Overextension technical-exit tasks for open Portfolio positions (vProf < threshold -> run/check Technical)
+    try:
+        ov_rows = conn.execute(
+            "SELECT e.cik, e.strategy_id, e.ticker, e.event_type, e.event_date, e.title, e.payload_json "
+            "FROM monitoring_event e "
+            "JOIN portfolio_position p ON p.cik = e.cik AND p.strategy_id = e.strategy_id AND p.status = 'open' "
+            "WHERE e.event_type IN ('overextension_watch', 'overextension_step1', 'overextension_exit') "
+            "AND e.status IN ('unread', 'read') "
+            "ORDER BY CASE e.event_type WHEN 'overextension_exit' THEN 0 WHEN 'overextension_step1' THEN 1 ELSE 2 END, "
+            "e.event_date DESC, e.id DESC"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        ov_rows = []
+    seen_ov_pairs = set()
+    for ovr in ov_rows:
+        pair_key = (ovr["cik"], ovr["strategy_id"])
+        if pair_key in seen_ov_pairs:
+            continue
+        seen_ov_pairs.add(pair_key)
+        tk = (ovr["ticker"] or ovr["cik"]).upper()
+        sid = ovr["strategy_id"]
+        lbl = strategy_label(sid)
+        et = ovr["event_type"]
+        try:
+            pl = json.loads(ovr["payload_json"] or "{}")
+        except Exception:
+            pl = {}
+        fast_cut = str(pl.get("fast_cutoff") or ovr["event_date"] or "")
+        st = deep_states_by_pair.get(pair_key)
+        tech_cut = (st.get("technical_cutoff") or "") if st else ""
+        tech_expired = bool((st.get("freshness") or {}).get("technical_expired")) if st else True
+        has_fresh_tech = bool(st and st.get("current_technical_plan_id") and not tech_expired and tech_cut >= fast_cut)
+        if et in ("overextension_exit", "overextension_step1"):
+            is_final = et == "overextension_exit"
+            tasks.append({
+                "kind": "run_technical_exit",
+                "priority": 1,
+                "severity": "red" if is_final else "amber",
+                "cik": ovr["cik"],
+                "ticker": tk,
+                "strategy_id": sid,
+                "title": (
+                    f"Revisar salida definitiva de {tk} ({lbl})"
+                    if is_final else f"Revisar 1.er escalón de salida de {tk} ({lbl})"
+                ),
+                "detail": ovr["title"] or "Sobreextensión con señal técnica de salida activada.",
+                "url": f"/company/{tk}?strategy={sid}&tab=tecnico" if has_fresh_tech else f"/technical?ticker={tk}&strategy={sid}",
+                "cta": "Ver salida en Técnico" if has_fresh_tech else "Actualizar Técnico",
+            })
+        elif not has_fresh_tech:
+            vprof_v = pl.get("vprof")
+            vprof_th = pl.get("vprof_threshold")
+            vp_txt = f" (vProf {float(vprof_v):.1f} < {float(vprof_th):.0f})" if (vprof_v is not None and vprof_th is not None) else ""
+            tasks.append({
+                "kind": "run_technical_exit",
+                "priority": 2,
+                "severity": "amber",
+                "cik": ovr["cik"],
+                "ticker": tk,
+                "strategy_id": sid,
+                "title": f"Calcular análisis técnico de salida de {tk} ({lbl})",
+                "detail": (
+                    f"Valoración exigente{vp_txt} en cartera. Ejecuta el análisis técnico para fijar los 2 escalones de salida por tendencia."
+                ),
+                "url": f"/technical?ticker={tk}&strategy={sid}",
+                "cta": "Ir a Análisis técnico",
+            })
 
     # 6. Volatility notice linking to Watchlist when Macro alert >= 2 (Tensión / Pánico)
     if macro_row and int(macro_row["alert_level"] or 0) >= 2:

@@ -1288,8 +1288,15 @@ CREATE TABLE IF NOT EXISTS review_run_item (
 );
 """
 
+SCHEMA_14 = """
+-- v14: store DEEP strategy profile version (`config/deep_strategies/*.json`) alongside `deep_config_version`
+-- so DEEP version staleness compares against DEEP config + DEEP profile versions rather than FAST versions.
+ALTER TABLE analysis ADD COLUMN deep_profile_version TEXT NOT NULL DEFAULT '';
+ALTER TABLE company_strategy_state ADD COLUMN deep_profile_version TEXT;
+"""
+
 MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10,
-              SCHEMA_11, SCHEMA_12, SCHEMA_13]     # applied in order; an applied migration is never edited
+              SCHEMA_11, SCHEMA_12, SCHEMA_13, SCHEMA_14]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

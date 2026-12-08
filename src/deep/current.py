@@ -28,7 +28,7 @@ _SELECT_COLS = (
     "a.id, a.cik, a.fast_run_id, a.cutoff, a.stage, a.mode, "
     f"{_STRAT_EXPR} AS strategy_id, "
     f"{_FACTS_EXPR} AS facts_as_of, "
-    "a.deep_config_version, a.inputs_key, a.code_commit, a.price, a.created_at, a.updated_at, "
+    "a.deep_config_version, a.deep_profile_version, a.inputs_key, a.code_commit, a.price, a.created_at, a.updated_at, "
     "c.ticker, c.name, c.industry, c.sic, f.run_dir, f.data_cutoff, f.strategy_version"
 )
 

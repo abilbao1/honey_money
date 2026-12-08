@@ -249,13 +249,44 @@
 {% set exit_plan = pl.get('exit_monitoring_plan') %}
 {% if exit_plan %}
 <div class="card mb-3">
-  <div class="card-header"><h3 class="card-title">Vigilancia de la tendencia</h3></div>
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Vigilancia de la tendencia (salida en 2 escalones)</h3>
+    {% if exit_plan.exit_split %}
+      <span class="fed-pill fed-pill-blue num">Reparto {{ exit_plan.exit_split[0]|pct(0) }} / {{ exit_plan.exit_split[1]|pct(0) }}</span>
+    {% endif %}
+  </div>
   <div class="card-body">
-    <p class="mb-2">{{ exit_plan.guidance }}</p>
-    <div class="small">
-      Soporte estructural <strong>{{ exit_plan.structural_support_level|usd(2) }}</strong>
-      · Media de {{ exit_plan.strategy_sma_weeks }} semanas <strong>{{ exit_plan.strategy_sma_level|usd(2) }}</strong>
+    <p class="small mb-2">{{ exit_plan.guidance }}</p>
+    {% if exit_plan.exit_steps %}
+    <div class="row g-2 mb-2">
+      {% for stp in exit_plan.exit_steps %}
+      <div class="col-md-6">
+        <div class="border rounded p-2 h-100 small" style="background:var(--hm-surface-subtle);">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+            <strong>{{ stp.label }} · {{ stp.share_pct|pct(0) }}</strong>
+            <span class="fed-pill {% if stp.triggered %}fed-pill-red{% else %}fed-pill-none{% endif %}" style="font-size:0.68rem;">{{ stp.status }}</span>
+          </div>
+          <div class="text-secondary">
+            Señal: {{ stp.reference }}
+            {% if stp.trigger_level is not none %}
+              · <strong class="text-body num">{{ stp.trigger_level|usd(2) }}</strong>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
     </div>
+    {% endif %}
+    <div class="small text-secondary">
+      Soporte estructural <strong class="text-body num">{{ exit_plan.structural_support_level|usd(2) }}</strong>
+      · Media de {{ exit_plan.strategy_sma_weeks }} semanas <strong class="text-body num">{{ exit_plan.strategy_sma_level|usd(2) }}</strong>
+      {% if exit_plan.respected_trend_signal and exit_plan.respected_trend_signal.respected_share is not none %}
+        · Respetada durante el {{ (exit_plan.respected_trend_signal.respected_share * 100)|round(0)|int }} % de la tendencia ({{ exit_plan.respected_trend_signal.label }})
+      {% endif %}
+    </div>
+    {% if exit_plan.exit_split_reason %}
+      <div class="text-secondary mt-1" style="font-size:0.75rem;">Criterio de reparto: {{ exit_plan.exit_split_reason }}.</div>
+    {% endif %}
   </div>
 </div>
 {% endif %}

@@ -124,6 +124,20 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+code {
+  color: var(--hm-brand);
+  background-color: var(--hm-surface-subtle);
+  border: 1px solid var(--hm-border);
+  border-radius: 5px;
+  padding: 0.08rem 0.35rem;
+  font-size: 0.85em;
+}
+[data-bs-theme="dark"] code {
+  color: #86efac;
+  background-color: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.25);
+}
+
 .num, .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

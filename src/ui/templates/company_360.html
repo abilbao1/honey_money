@@ -152,6 +152,8 @@
         {% endif %}
       {% elif dl.basic %}
         <div class="small text-secondary">Análisis mecánico sin escenarios calculables ({{ dl.basic.cutoff }})</div>
+      {% elif view.deep_view %}
+        <div class="small text-secondary">Análisis DEEP sin escenarios calculables ({{ view.deep_view.cutoff }})</div>
       {% else %}
         <div class="small text-secondary">Sin análisis DEEP para esta estrategia</div>
       {% endif %}
@@ -169,6 +171,9 @@
       {% elif dl.basic %}
         <div class="small text-secondary">Análisis mecánico sin escenarios calculables.</div>
         <div class="small text-secondary">Riesgo trampa: {{ dl.basic.risk_level }} · fortalezas {{ dl.basic.strengths_met }}/{{ dl.basic.strengths|length }}</div>
+      {% elif view.deep_view %}
+        <div class="small text-secondary">Análisis DEEP sin escenarios calculables.</div>
+        <div class="small text-secondary">Riesgo trampa: {{ view.deep_view.risk_level }}{% if view.deep_view.strengths %} · fortalezas {{ view.deep_view.strengths_met }}/{{ view.deep_view.strengths|length }}{% endif %}</div>
       {% else %}
         <div class="small text-secondary">Ejecuta DEEP para estimar escenarios</div>
       {% endif %}
@@ -341,9 +346,15 @@
         {% if view.calendar %}
           <ul class="list-unstyled mb-2">
             {% for ev in view.calendar[:4] %}
-              <li class="d-flex justify-content-between py-1 border-bottom">
-                <span><strong>{{ ev.kind_es }}</strong> ({{ ev.status_es }})</span>
-                <span class="num text-secondary">{{ ev.event_date }}</span>
+              {% set ev_sub = ev.detail if (ev.detail and ev.event_type == 'milestone') else (ev.title if (ev.title and ev.title != ev.kind_es) else '') %}
+              <li class="d-flex justify-content-between align-items-start gap-2 py-1 border-bottom">
+                <div style="min-width:0;">
+                  <div><strong>{{ ev.kind_es }}</strong> <span class="text-secondary">({{ ev.status_es }})</span></div>
+                  {% if ev_sub %}
+                    <div class="text-secondary text-truncate" style="font-size:0.75rem;max-width:290px;" title="{{ ev_sub }}">{{ ev_sub }}</div>
+                  {% endif %}
+                </div>
+                <span class="num text-secondary text-nowrap">{{ ev.event_date }}</span>
               </li>
             {% endfor %}
           </ul>
@@ -407,7 +418,27 @@
           <div class="small num mb-1">
             <span class="text-secondary">Lectura actual:</span> <strong>{{ ec.current_text }}</strong>
           </div>
-          <div class="text-secondary" style="font-size:0.76rem;">{{ ec.note }}</div>
+          {% if ec.exit_steps %}
+          <ul class="list-unstyled small mb-2 mt-2">
+            {% for stp in ec.exit_steps %}
+              <li class="d-flex flex-wrap justify-content-between align-items-center gap-1 py-1 border-top">
+                <span>
+                  <strong>{{ stp.label }}</strong> ({{ stp.share_pct|pct(0) }}): {{ stp.reference }}
+                  {% if stp.trigger_level is not none %}<strong class="num">{{ stp.trigger_level|usd(2) }}</strong>{% endif %}
+                </span>
+                <span class="fed-pill {% if stp.triggered %}fed-pill-red{% else %}fed-pill-none{% endif %}" style="font-size:0.68rem;">{{ stp.status }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="text-secondary" style="font-size:0.76rem;">{{ ec.note }}</div>
+            {% if ec.recommends_technical %}
+              <a href="/technical?ticker={{ view.ticker }}&strategy={{ view.selected_strategy }}" class="btn btn-sm py-0 px-2 btn-outline-primary">
+                Ir a Técnico →
+              </a>
+            {% endif %}
+          </div>
         </div>
       </div>
       {% endfor %}

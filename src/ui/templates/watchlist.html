@@ -57,7 +57,9 @@
 <!-- Active Watchlist table -->
 <div class="card mb-3">
   <div class="card-header d-flex align-items-center justify-content-between">
-    <h3 class="card-title m-0">Vigilancia activa ({{ view.watchlist.active|length }})</h3>
+    <h3 class="card-title m-0">
+      Vigilancia activa ({{ view.watchlist.active|length }}{% if view.watchlist.unique_companies_count and view.watchlist.unique_companies_count != view.watchlist.active|length %} · {{ view.watchlist.unique_companies_count }} empresas{% endif %})
+    </h3>
     <span class="text-secondary small">Ordenadas por rentabilidad esperada hoy</span>
   </div>
   {% if view.watchlist.active %}
@@ -140,10 +142,15 @@
           </td>
           <td class="text-end">
             <div class="d-flex justify-content-end flex-nowrap gap-1">
-              {% if is_over_max %}
-                <span class="small text-secondary align-self-center me-1" title="No se permite pasar a Cartera mientras cotice sobre el precio máximo de DEEP">Sobre techo</span>
-              {% elif w.in_portfolio_same_strategy %}
+              {% if w.in_portfolio_same_strategy %}
                 <a href="/portfolio" class="btn btn-sm py-0 px-2 btn-outline-secondary">Ver en Cartera</a>
+              {% elif w.in_portfolio_other_strategy %}
+                <a href="/portfolio" class="btn btn-sm py-0 px-2 btn-outline-secondary"
+                   title="Ya tienes posición abierta en Cartera bajo {{ w.in_portfolio_other_strategy.strategy_label }}">
+                  Ver en Cartera ({{ w.in_portfolio_other_strategy.strategy_label }})
+                </a>
+              {% elif is_over_max %}
+                <span class="small text-secondary align-self-center me-1" title="No se permite pasar a Cartera mientras cotice sobre el precio máximo de DEEP">Sobre techo</span>
               {% elif w.tech_status %}
                 <a href="/portfolio?prefill_ticker={{ w.ticker }}&prefill_strategy={{ w.strategy_id }}"
                    class="btn btn-sm py-0 px-2 btn-primary" title="Registrar entrada en Cartera">

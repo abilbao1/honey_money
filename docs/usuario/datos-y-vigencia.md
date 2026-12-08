@@ -1,0 +1,80 @@
+[← 3. Con IA o en modo mecánico](ia-y-modo-mecanico.md) · [Índice](guia.md) · [Siguiente: 5. Rutinas recomendadas →](rutinas.md)
+
+# 4. Datos, privacidad y caducidad
+
+Todo lo que hace Honey Money se ejecuta **en tu propio ordenador**. No existe ningún servidor central ni cuenta en la nube donde se suban tu cartera, tus notas ni tus operaciones.
+
+---
+
+## De dónde salen los datos
+
+La aplicación combina varias fuentes gratuitas, cada una para lo que mejor hace:
+
+| Tipo de dato | Fuente principal | Para qué se usa |
+|---|---|---|
+| **Cuentas financieras e informes oficiales** | SEC EDGAR (comisión del mercado de EE. UU.) | Balances, cuentas de resultados, flujos de caja, informes anuales (10-K), trimestrales (10-Q), hechos relevantes (8-K), operaciones de directivos (Form 4) y participaciones activistas (13D). FAST cruza los números con el último informe anual antes de seleccionar candidatas. |
+| **Precios de mercado, splits y dividendos** | Yahoo Finance (y respaldo opcional Massive si añades clave gratuita) | Valoración en FAST, evolución diaria de Cartera y Watchlist, desdoblamientos de acciones y dividendos propuestos para confirmar en 1 clic. |
+| **Histórico diario para Análisis técnico** | Twelve Data (con respaldo de Yahoo Finance) | Soportes, resistencias, tendencias, volatilidad y beta semanal frente al S&P 500. |
+| **Clima Macro y tipo de cambio EUR/USD** | Reserva Federal de St. Louis (FRED) y Yahoo Finance | Bonos EE. UU. a 2 y 10 años, tipo real, diferenciales de crédito (High Yield, BBB, CCC), condiciones financieras, VIX, índices (SPY, QQQ, IWM) y tipo de cambio EUR/USD. |
+| **Titulares y fechas de resultados** | Finnhub (plan gratuito) | Noticias filtradas por empresa (solo como contexto) y calendario de próximos resultados (distinguiendo siempre entre fecha *Confirmada* y *Estimada*). |
+
+---
+
+## Qué guarda tu base de datos local y qué se limpia
+
+Toda tu información vive en una única base de datos local en tu equipo (con cachés locales separadas para no repetir descargas).
+
+### Qué se conserva siempre
+- Todas tus posiciones de **Cartera** (abiertas y cerradas), operaciones, dividendos, desdoblamientos y notas del **Diario** (nada se borra nunca).
+- Tu **Watchlist** activa y el historial de empresas archivadas.
+- Todos los análisis **DEEP** terminados de empresas en Cartera o Watchlist (incluyendo versiones anteriores para poder comparar diferencias).
+- Las lecturas de informes ya procesadas por el asistente de IA, para no repetir trabajo innecesario.
+- El último corte **FAST** de cada estrategia.
+
+### Qué se limpia automáticamente
+Para que la base de datos no crezca indefinidamente con datos que ya no usas, la limpieza automática aplica estos plazos (definidos en los ajustes de seguimiento):
+- **A los 45 días:** se retiran las filas antiguas de empresas *sin seguimiento* en cortes FAST pasados, los análisis DEEP abandonados o de empresas que nunca seguiste y sus planes técnicos asociados (respetando siempre las referencias del Diario).
+- **A los 90 días:** se retiran cortes Macro antiguos, protegiendo siempre el más reciente.
+
+### Copia de seguridad y restauración
+En **Ajustes → Tus ajustes** tienes dos botones en un clic:
+- **Descargar copia de seguridad:** guarda un archivo `.db` completo con toda tu cartera, watchlist, análisis, diario y preferencias.
+- **Restaurar copia:** te permite recuperar un archivo `.db` anterior. Antes de aplicarlo, la app comprueba que no haya tareas en marcha, verifica la integridad del archivo y guarda automáticamente una copia de seguridad del estado actual por si necesitas volver atrás.
+
+---
+
+## Cuándo caduca cada análisis
+
+Cada pieza tiene un plazo de vigencia orientativo (configurable en los ajustes de seguimiento). Pasado ese plazo, la app te avisa en **Inicio** sin borrar ni bloquear el trabajo anterior:
+
+| Análisis o dato | Vigencia orientativa |
+|---|---:|
+| **Macro** | **7 días** |
+| **Análisis técnico** | **14 días** |
+| **FAST** | **45 días** |
+| **DEEP** (candidata sin seguir) | **90 días** |
+| **DEEP** (empresa en Cartera) | **180 días** (6 meses) |
+| **DEEP** (empresa en Watchlist) | **365 días** (1 año) |
+
+Además, un cambio relevante de versión de una estrategia FAST (por ejemplo, de `4.3` a `4.4`) marca el corte FAST anterior como desactualizado, y un cambio relevante en la configuración o el perfil de DEEP marca los análisis DEEP anteriores como revisables, siempre de forma independiente entre capas. Los pequeños ajustes de mantenimiento (`X.Y.Z`) no invalidan tu trabajo.
+
+---
+
+## Qué hechos piden revisar DEEP antes de que caduque
+
+No hace falta esperar 6 o 12 meses para revisar una empresa. Durante la **Actualización general**, Honey Money vigila de forma automática seis disparadores objetivos (todos sin IA):
+
+1. **Nuevos resultados oficiales:** llega un nuevo informe anual (`10-K`) o se acumulan **2** trimestrales (`10-Q`) desde el último DEEP.
+2. **Desviación en el trimestre:** al comprobar tus reglas de seguimiento salta alerta nivel ≥ 2, se activa una regla de invalidación, vence un hito sin cumplirse o la evolución real cae hacia el camino bajista.
+3. **Hechos relevantes críticos (8-K) o inversor activista (13D):** reexpresión contable, cambio de auditor, deterioro material de activos, reestructuración, evento de deuda, adquisición/desinversión relevante, entrada de inversor activista (`> 5 %`) o **relevo brusco de CEO o CFO** (un relevo ordenado o un cambio de consejero no ejecutivo se muestran solo como contexto).
+4. **Ventas relevantes de directivos fuera de plan automático (Form 4):** en una ventana de 30 días, ventas discrecionales de CEO/CFO por `≥ 10 %` de su paquete y `≥ 250.000 $` (o `≥ 5 M$`), de otros ejecutivos por `≥ 25 %` y `≥ 1 M$`, o de 2 o más ejecutivos sumando `≥ 1 M$`. Las ventas de consejeros no ejecutivos y las compras en mercado abierto (`≥ 100.000 $`) aparecen como contexto.
+5. **Caída relativa fuerte frente al S&P 500:** caída relativa de `≥ 20 %` desde el último DEEP o `≥ 15 %` en los últimos 30 días. *(Estos umbrales se revisarán tras acumular más uso real en empresas volátiles — Grupo 5, pendiente.)*
+6. **Deterioro en FAST** (para empresas en Cartera): pérdida de los criterios de permanencia de su estrategia.
+
+> **Importante:** las **noticias** filtradas de Finnhub **nunca** disparan por sí solas una revisión de DEEP; sirven solo como contexto para ayudarte a entender movimientos de precio o titulares recientes.
+
+Cuando decides pulsar **Revisar DEEP**, la aplicación ejecuta el análisis **a ciegas** (sin leer el anterior para evitar sesgo de anclaje) y después te muestra la pantalla de diferencias comparando tesis, supuestos, valoración, peligros, fortalezas e hitos frente a la versión previa.
+
+---
+
+[← 3. Con IA o en modo mecánico](ia-y-modo-mecanico.md) · [Índice](guia.md) · [Siguiente: 5. Rutinas recomendadas →](rutinas.md)
