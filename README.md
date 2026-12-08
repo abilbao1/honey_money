@@ -9,7 +9,7 @@ Los resultados son analíticos: indican qué empresas cumplen los criterios de l
 
 ## Instalación
 
-Requiere Python 3.11 o superior (probado con 3.14).
+Requiere Python 3.12 o superior (probado con 3.14).
 
 ```
 python -m venv .venv
