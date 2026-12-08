@@ -1,6 +1,4 @@
-[← 3. Con IA o en modo mecánico](ia-y-modo-mecanico.md) · [Índice](guia.md) · [Siguiente: 5. Rutinas recomendadas →](rutinas.md)
-
-# 4. Datos, privacidad y caducidad
+# Datos, privacidad y vigencia
 
 Todo lo que hace Honey Money se ejecuta **en tu propio ordenador**. No existe ningún servidor central ni cuenta en la nube donde se suban tu cartera, tus notas ni tus operaciones.
 
@@ -74,7 +72,3 @@ No hace falta esperar 6 o 12 meses para revisar una empresa. Durante la **Actual
 > **Importante:** las **noticias** filtradas de Finnhub **nunca** disparan por sí solas una revisión de DEEP; sirven solo como contexto para ayudarte a entender movimientos de precio o titulares recientes.
 
 Cuando decides pulsar **Revisar DEEP**, la aplicación ejecuta el análisis **a ciegas** (sin leer el anterior para evitar sesgo de anclaje) y después te muestra la pantalla de diferencias comparando tesis, supuestos, valoración, peligros, fortalezas e hitos frente a la versión previa.
-
----
-
-[← 3. Con IA o en modo mecánico](ia-y-modo-mecanico.md) · [Índice](guia.md) · [Siguiente: 5. Rutinas recomendadas →](rutinas.md)

@@ -67,3 +67,14 @@ No. Lleva el control de rentabilidad real en EUR y USD (TWR, TIR, dividendos y d
 
 ### ¿Puedo añadir una empresa que ya tengo en mi bróker aunque no haya pasado FAST/DEEP?
 Sí. En **Cartera**, el formulario de registro permite dar de alta empresas estadounidenses externas (`EXTERNAL`) en una tabla separada para que no se mezclen con las empresas analizadas por tus estrategias.
+
+### ¿Puedo leer la guía como una web, con buscador?
+
+Sí. Instala el extra de documentación y arranca el servidor de la guía:
+
+```bash
+pip install -e ".[docs]"
+python -m mkdocs serve
+```
+
+Se abre en `http://127.0.0.1:8000`. Si la aplicación ya usa ese puerto, añade `-a 127.0.0.1:8001` y abre esa dirección.

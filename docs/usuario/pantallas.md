@@ -1,8 +1,10 @@
-[← 5. Rutinas recomendadas](rutinas.md) · [Índice](guia.md) · [Siguiente: 7. Glosario y limitaciones →](glosario-y-limites.md)
-
-# 6. Guía rápida de cada pantalla
+# Guía de pantallas
 
 Las pantallas de Honey Money están en el menú lateral. Usa **Buscar empresa** en la barra superior para abrir su Vista 360°.
+
+![Cartera y reparto de capital en modo demo](../images/demo_cartera.png)
+
+![Vista 360° con la valoración en profundidad en modo demo](../images/demo_vista360_deep.png)
 
 ---
 
@@ -37,7 +39,3 @@ Las pantallas de Honey Money están en el menú lateral. Usa **Buscar empresa** 
 | **Registro del motor** (`/track-record`) | Verificación transparente del sistema en 3 pestañas (*Resumen histórico*, *Metodología y sesgos* y *Seguimiento real*). | Explorar la simulación histórica 2012–2026 frente al S&P 500 y otros índices (filtrando por estrategia, umbral `≥ 80/85/90` y escalón `E1/E2/E3`), revisar limitaciones metodológicas y seguir los resultados reales hacia adelante junto con la calibración de proyecciones DEEP (que se irá poblando conforme cierren ejercicios anuales desde septiembre de 2027). |
 | **Ajustes** (`/settings`) | Preferencias personales y mantenimiento de datos en 2 pestañas (*Tus ajustes* y *Calidad de datos SEC*). | Elegir modo con IA o mecánico y asistente (Codex, Antigravity, Claude Code), ajustar tu liquidez declarada, reparto base de estrategias, comisión por defecto, tramos habituales/prudentes y activación automática en Tensión; descargar o restaurar copias de seguridad `.db`; y revisar propuestas de calidad de datos SEC. |
 | **Centro de tareas** (`/jobs`) | Visor de tareas en segundo plano (sin duplicar lanzadores). | Seguir en directo el avance y la consola de cualquier tarea en curso (FAST, DEEP, Macro, Técnico, Actualización general), cancelar una ejecución limpiamente y abrir el resultado en cuanto termine. |
-
----
-
-[← 5. Rutinas recomendadas](rutinas.md) · [Índice](guia.md) · [Siguiente: 7. Glosario y limitaciones →](glosario-y-limites.md)

@@ -93,7 +93,7 @@ Si tras validar en `src/study` decides usar tu estrategia en la app web del día
 ## Referencias útiles si te animas a dar el paso
 
 - Las tres estrategias ya construidas sirven como plantillas reales completas:
-  - [`config/strategies/`](../config/strategies/) y [`config/deep_strategies/`](../config/deep_strategies/)
-  - [Diseño de Value Investing](strategies/value_investing.md)
-  - [Diseño de Compounders](strategies/mid_large_compounder.md)
-  - [Diseño de Small Caps](strategies/small_cap_asymmetry.md)
+  - [`config/strategies/`](https://github.com/abilbao1/honey_money/tree/main/config/strategies) y [`config/deep_strategies/`](https://github.com/abilbao1/honey_money/tree/main/config/deep_strategies)
+  - [Diseño de Value Investing](https://github.com/abilbao1/honey_money/blob/main/docs/strategies/value_investing.md)
+  - [Diseño de Compounders](https://github.com/abilbao1/honey_money/blob/main/docs/strategies/mid_large_compounder.md)
+  - [Diseño de Small Caps](https://github.com/abilbao1/honey_money/blob/main/docs/strategies/small_cap_asymmetry.md)

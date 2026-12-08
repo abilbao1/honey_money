@@ -1,6 +1,6 @@
 # Guía de usuario de Honey Money
 
-Esta página resume el uso habitual de **Honey Money** y conecta con los siete capítulos completos de la guía modular en [`docs/usuario/`](usuario/guia.md).
+Esta página resume el uso habitual de **Honey Money** y conecta con los siete capítulos completos de la guía modular en [`docs/usuario/`](index.md).
 
 ---
 
@@ -12,7 +12,7 @@ Esta página resume el uso habitual de **Honey Money** y conecta con los siete c
 4. **Análisis técnico:** sobre empresas ya analizadas en profundidad, define zonas de interés y entrada por tramos sin superar nunca el techo estimado en la valoración.
 5. **Watchlist, Cartera y Diario:** sigues las candidatas en Watchlist, registras manualmente las operaciones que ejecutas en tu bróker habitual (con foto congelada de la tesis en el Diario) y dejas que el seguimiento automático vigile nuevos informes SEC, insiders, resultados y criterios de salida.
 
-Detalle completo paso a paso: **[1. El recorrido de una empresa](usuario/recorrido.md)** y **[6. Guía rápida de pantallas](usuario/pantallas.md)**.
+Detalle completo paso a paso: **[1. El recorrido de una empresa](usuario/recorrido.md)** y **[6. Guía de pantallas](usuario/pantallas.md)**.
 
 ---
 
@@ -51,11 +51,11 @@ Cuando una empresa seguida publica un nuevo 10-K, acumula dos 10-Q, activa un di
 
 ## Índice completo de capítulos en `docs/usuario/`
 
-- [Inicio de la guía modular](usuario/guia.md)
+- [Inicio de la guía modular](index.md)
 - [1. El recorrido de una empresa](usuario/recorrido.md)
 - [2. Las tres estrategias](usuario/estrategias.md)
 - [3. Con LLM o en modo mecánico](usuario/ia-y-modo-mecanico.md)
 - [4. Datos, privacidad y vigencia](usuario/datos-y-vigencia.md)
 - [5. Rutinas recomendadas](usuario/rutinas.md)
-- [6. Guía rápida de pantallas](usuario/pantallas.md)
+- [6. Guía de pantallas](usuario/pantallas.md)
 - [7. Glosario y limitaciones](usuario/glosario-y-limites.md)

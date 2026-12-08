@@ -1,6 +1,4 @@
-[← 4. Datos, privacidad y caducidad](datos-y-vigencia.md) · [Índice](guia.md) · [Siguiente: 6. Guía rápida de pantallas →](pantallas.md)
-
-# 5. Rutinas recomendadas: semana normal y días convulsos
+# Rutinas recomendadas
 
 Honey Money está diseñada para que no tengas que mirar la bolsa todos los días. En calma basta una revisión corta el fin de semana; en semanas de caídas fuertes, te da un protocolo ordenado para actuar con disciplina en vez de por impulso.
 
@@ -55,7 +53,3 @@ Los porcentajes orientativos entre estrategias se calculan exclusivamente con es
 ### Paso 4. Revisa el plan técnico antes de operar en tu bróker
 - Abre **4. Técnico** en la Vista 360° de la empresa elegida para confirmar el techo DEEP, las zonas de soporte de interés, si hay resultados en los próximos 5 días hábiles (pausa por evento) y qué porcentaje del primer tramo está pendiente.
 - Cuando ejecutes la operación en tu bróker, regístrala en **Cartera** indicando si procede de *dinero nuevo* o de tu *liquidez declarada* para que tus pesos y tu liquidez se mantengan siempre al día.
-
----
-
-[← 4. Datos, privacidad y caducidad](datos-y-vigencia.md) · [Índice](guia.md) · [Siguiente: 6. Guía rápida de pantallas →](pantallas.md)

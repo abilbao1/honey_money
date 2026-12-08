@@ -1,6 +1,4 @@
-[← 6. Guía rápida de pantallas](pantallas.md) · [Índice](guia.md)
-
-# 7. Glosario y limitaciones conocidas
+# Glosario y limitaciones
 
 ## Glosario corto
 
@@ -37,7 +35,3 @@ Conocer los límites de la herramienta es tan importante como conocer sus fortal
 La plataforma opera ya con todas las reglas principales cerradas (reparto Macro sin termómetro interno, salida por sobreextensión en 2 escalones con enlace a Análisis técnico, vigilancia multi-estrategia coherente en Watchlist y Vista 360°, y caducidad independiente de versiones FAST y DEEP). Quedan como seguimiento natural conforme acumules historial real:
 
 - **Calibración con uso real:** revisar tras varios meses de cartera real si los umbrales de caída relativa frente al S&P 500 (`−15 %` en 30 días / `−20 %` desde DEEP) generan demasiado ruido en acciones volátiles, y poblar la calibración de proyecciones DEEP en **Registro del motor** conforme cierren los primeros ejercicios anuales (desde septiembre de 2027).
-
----
-
-[← 6. Guía rápida de pantallas](pantallas.md) · [Volver al índice](guia.md)

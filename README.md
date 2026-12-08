@@ -100,12 +100,12 @@ Honey Money no requiere ningún servicio de pago. Todas las claves opcionales se
 
 Para mantener este README ágil, el detalle está separado en guías cortas en español:
 
-- **[Guía de uso diario y semanal](docs/guia_usuario.md)** — ritual semanal, días de volatilidad alta, recorrido de una empresa y flujo «Revisar DEEP» (enlazado a los 7 capítulos de [`docs/usuario/`](docs/usuario/guia.md)).
+- **[Guía de uso diario y semanal](docs/guia_usuario.md)** — ritual semanal, días de volatilidad alta, recorrido de una empresa y flujo «Revisar DEEP» (enlazado a los 7 capítulos de [`docs/usuario/`](docs/index.md)).
 - **[Las tres estrategias](docs/estrategias.md)** — cómo funcionan *Value Investing*, *Compounders* y *Small Caps*, y cómo ajustar parámetros en `config/` sin tocar Python.
 - **[Cómo diseñar una nueva estrategia](docs/crear_estrategia.md)** — explicación sencilla sobre qué hace falta para investigar y añadir tus propios criterios de selección y salida.
 - **[Preguntas frecuentes (FAQ)](docs/faq.md)** — por qué solo EE. UU., tiempos del primer `fetch`, uso sin LLM, límites gratuitos y dónde viven tus datos.
 
-Si prefieres leer la guía de [`docs/usuario/`](docs/usuario/guia.md) como web con buscador (`mkdocs.yml`), instala el extra opcional `pip install -e ".[docs]"` y ejecuta `python -m mkdocs serve`.
+Si prefieres leer la guía como web con buscador, instala el extra opcional `pip install -e ".[docs]"`, ejecuta `python -m mkdocs serve` y abre `http://127.0.0.1:8000` (si la aplicación ya usa ese puerto, añade `-a 127.0.0.1:8001`).
 
 ---
 

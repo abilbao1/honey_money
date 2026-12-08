@@ -1,6 +1,4 @@
-[← 1. El recorrido de una empresa](recorrido.md) · [Índice](guia.md) · [Siguiente: 3. Con IA o en modo mecánico →](ia-y-modo-mecanico.md)
-
-# 2. Las tres estrategias en lenguaje llano
+# Las tres estrategias
 
 Honey Money trabaja con tres estrategias complementarias sobre empresas estadounidenses. Todas excluyen bancos, aseguradoras, inmobiliarias cotizadas (REIT), vehículos sin negocio operativo (SPAC, fondos), emisores extranjeros y sectores cuya contabilidad o riesgo exige modelos propios (materias primas y biotecnología clínica en pérdidas).
 
@@ -86,7 +84,3 @@ De ahí nacen las puertas de la app:
 3. **Toda la franja validada por el estudio queda abierta en la zona manual** (`80–90` en Value, `75–85` en Compounders y Small Caps), de modo que tú eliges bajo demanda qué empresas estudiar con DEEP.
 
 *Recuerda que una simulación histórica sirve para comprobar coherencia y calibrar reglas, no garantiza resultados futuros. En la pantalla **Registro del motor** puedes seguir los resultados reales hacia adelante desde la puesta en marcha.*
-
----
-
-[← 1. El recorrido de una empresa](recorrido.md) · [Índice](guia.md) · [Siguiente: 3. Con IA o en modo mecánico →](ia-y-modo-mecanico.md)

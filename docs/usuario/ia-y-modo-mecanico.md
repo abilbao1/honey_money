@@ -1,6 +1,4 @@
-[← 2. Las tres estrategias](estrategias.md) · [Índice](guia.md) · [Siguiente: 4. Datos, privacidad y caducidad →](datos-y-vigencia.md)
-
-# 3. Con asistente de IA o en modo mecánico
+# Con LLM o en modo mecánico
 
 Honey Money puede funcionar de dos formas: apoyándose en **el asistente de IA de una suscripción que ya tengas** (sin pagar APIs por uso) o en **modo mecánico puro** (100 % sin IA). Puedes cambiar de modo en cualquier momento desde **Ajustes → Tus ajustes**.
 
@@ -61,7 +59,3 @@ En el historial de una empresa (para una misma estrategia) pueden coexistir aná
 
 1. **Los resultados financieros más recientes ganan siempre.** Si la empresa publica nuevos resultados trimestrales o anuales y haces un análisis mecánico actualizado, ese análisis pasa a ser el vigente (en lugar de mostrar una valoración con IA sobre cuentas antiguas), conservando el análisis con IA en el historial.
 2. **Sobre los mismos resultados financieros, manda siempre el análisis con IA.** Un análisis mecánico sobre las mismas cuentas nunca sustituye a uno con IA.
-
----
-
-[← 2. Las tres estrategias](estrategias.md) · [Índice](guia.md) · [Siguiente: 4. Datos, privacidad y caducidad →](datos-y-vigencia.md)

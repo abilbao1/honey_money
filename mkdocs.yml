@@ -1,15 +1,62 @@
 site_name: Honey Money — Guía del usuario
-site_description: Plataforma local y gratuita para descubrir, analizar y seguir empresas estadounidenses con disciplina.
-docs_dir: docs/usuario
+site_description: Aplicación gratuita para estudiar empresas cotizadas de Estados Unidos, estimar su rango de valor y seguir tu cartera.
+repo_url: https://github.com/abilbao1/honey_money
+repo_name: abilbao1/honey_money
+docs_dir: docs
+
+# Only the user guide is published; design notes and internal folders stay out of the site.
+exclude_docs: |
+  /audits/
+  /project/
+  /deep/
+  /financials/
+  /scoring/
+  /strategies/
+  /estrategias.md
+  /guia_usuario.md
+
 theme:
-  name: readthedocs
+  name: material
+  language: es
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: green
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Cambiar a modo oscuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: green
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Cambiar a modo claro
+  features:
+    - navigation.footer
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+extra:
+  generator: false
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
 
 nav:
-  - Inicio: guia.md
-  - Recorrido completo: recorrido.md
-  - Las tres estrategias: estrategias.md
-  - Con LLM y modo mecánico: ia-y-modo-mecanico.md
-  - Datos, vigencia y avisos: datos-y-vigencia.md
-  - Rutinas de uso: rutinas.md
-  - Guía de pantallas: pantallas.md
-  - Glosario y límites: glosario-y-limites.md
+  - Inicio: index.md
+  - El recorrido de una empresa: usuario/recorrido.md
+  - Las tres estrategias: usuario/estrategias.md
+  - Con LLM o en modo mecánico: usuario/ia-y-modo-mecanico.md
+  - Datos, privacidad y vigencia: usuario/datos-y-vigencia.md
+  - Rutinas recomendadas: usuario/rutinas.md
+  - Guía de pantallas: usuario/pantallas.md
+  - Glosario y limitaciones: usuario/glosario-y-limites.md
+  - Preguntas frecuentes: faq.md
+  - Crear una estrategia: crear_estrategia.md

@@ -1,6 +1,4 @@
-[← Índice](guia.md) · [Siguiente: Las tres estrategias →](estrategias.md)
-
-# 1. El recorrido de una empresa, de principio a fin
+# El recorrido de una empresa
 
 Honey Money funciona como un **embudo ordenado**: empieza mirando el entorno general del mercado, filtra miles de empresas estadounidenses con números objetivos, estudia en profundidad solo unas pocas y acompaña después cada posición con reglas claras hasta el día en que decides salir.
 
@@ -72,7 +70,3 @@ Una misma compañía (por ejemplo, una empresa consolidada que todavía crece co
 - En la **Vista 360°** de la empresa tienes un selector arriba para cambiar entre estrategias y ver la ficha DEEP, el techo y el seguimiento propios de cada una sin mezclarlos.
 - En **Cartera**, sin embargo, **solo puede haber una posición abierta por empresa**, asignada a una única estrategia dominante. Esa estrategia es la que gobierna el peso en cartera y las reglas de salida.
 - **Watchlist y peso real en multi-estrategia:** cuando una empresa ya está abierta en Cartera bajo una estrategia y la sigues en Watchlist bajo otra, la fila secundaria muestra **«Ver en Cartera (<estrategia>)»** en lugar de ofrecer abrir una segunda posición, y el peso de la empresa en cartera se calcula siempre sobre tu posición real independientemente de la estrategia que estés consultando.
-
----
-
-[← Índice](guia.md) · [Siguiente: 2. Las tres estrategias →](estrategias.md)
