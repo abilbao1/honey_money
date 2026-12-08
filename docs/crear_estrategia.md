@@ -2,9 +2,9 @@
 
 Uno de los motivos originales de este proyecto fue ofrecer libertad para investigar y poner a prueba criterios propios de selección de empresas, sin quedar atado a una única fórmula cerrada.
 
-Conviene ser honestos desde el principio: conforme Honey Money ha crecido (con datos XBRL profundos, análisis DEEP en diez preguntas, seguimiento automático y simulación histórica sin sesgo de supervivencia), **crear una estrategia completa desde cero también se ha vuelto más exigente**. Aun así, la arquitectura sigue separando **qué criterio aplicas** (en configuración) de **cómo se calcula** (en Python).
+Conforme Honey Money ha crecido (con datos XBRL profundos, análisis DEEP en diez preguntas, seguimiento automático y simulación histórica sin sesgo de supervivencia), **crear una estrategia completa desde cero también se ha vuelto más exigente**. Aun así, la arquitectura sigue separando **qué criterio aplicas** (en configuración) de **cómo se calcula** (en Python).
 
-Esta guía explica, sin entrar en tecnicismos innecesarios, qué piezas tendrías que tocar según lo ambiciosa que sea tu nueva estrategia.
+Esta guía explica qué piezas tendrías que tocar según lo ambiciosa que sea tu nueva estrategia.
 
 ---
 
@@ -24,7 +24,7 @@ Antes de empezar, hazte una pregunta sencilla: **¿las variables que necesita tu
 Pon por escrito en un párrafo:
 - **Qué tipo de empresa buscas** (tamaño, madurez, crecimiento, rentabilidad, sectores incluidos o excluidos).
 - **Cuál es el peligro principal** de esa filosofía (por ejemplo: en *Value* es la trampa de valor; en *Compounders*, que se agote la reinversión; en *Small Caps*, el crecimiento frágil o la dilución).
-- **Qué tendría que pasar para vender** (criterios claros de salida).
+- **Qué tendría que pasar para salir de la posición** (criterios claros de salida).
 
 Reúne también 5–10 ejemplos históricos reales de empresas que *habrían parecido buenas* en su momento (mezclando aciertos claros y fracasos reales) para contrastar después tu criterio sin autoengaño.
 
@@ -43,7 +43,7 @@ Si tu estrategia necesita un dato contable de la SEC que ninguna de las tres est
 
 ### 3. Define el filtro inicial (higiene, sector y mandato)
 
-En el primer fichero JSON (`config/strategies/mi_estrategia.json` —la etapa de búsqueda inicial `FAST`—) defines qué empresas pueden pasar el primer filtro:
+En el primer fichero JSON, el de la búsqueda inicial `FAST` (`config/strategies/mi_estrategia.json`), defines qué empresas pueden pasar el primer filtro:
 - **Higiene y universo:** capitalización mínima/máxima, liquidez mínima y qué **sectores o códigos SIC** quieres excluir o incluir explícitamente (por ejemplo, dejar fuera financieras, REIT o biotecnológicas en pérdidas, o justo enfocarte en un sector concreto).
 - **Mandato económico:** las condiciones mínimas que reflejan tu filosofía (crecimiento mínimo, caja positiva, límite de deuda o dilución, etc.).
 
