@@ -631,8 +631,19 @@ def _format_top_down_block(td: Dict[str, Any]) -> str:
     return "\n".join(L)
 
 
-def check_bottom_up(ans: Dict[str, Any], pack: Pack) -> List[str]:
+def _check_growth_claims(ans: Dict[str, Any], pack: Pack) -> List[str]:
+    has_ev_pool = bool(pack.facts or pack.signals or pack.news)
+    ev = ans.get("evidence") or []
+    if not has_ev_pool and not ev:
+        return []
     errors = check_claims(ans, pack)
+    if has_ev_pool and not ev:
+        errors.append("evidence: falta evidencia citada")
+    return errors
+
+
+def check_bottom_up(ans: Dict[str, Any], pack: Pack) -> List[str]:
+    errors = _check_growth_claims(ans, pack)
     for k in ("year1_growth", "year2_growth"):
         v = ans.get(k)
         if not isinstance(v, (int, float)) or not (-0.40 <= float(v) <= 1.20):
@@ -644,13 +655,11 @@ def check_bottom_up(ans: Dict[str, Any], pack: Pack) -> List[str]:
         errors.append("confidence: debe ser alta, media o baja")
     if not str(ans.get("rationale") or "").strip():
         errors.append("rationale: falta explicación")
-    if not (ans.get("evidence") or []):
-        errors.append("evidence: falta evidencia citada")
     return errors
 
 
 def check_top_down(ans: Dict[str, Any], pack: Pack) -> List[str]:
-    errors = check_claims(ans, pack)
+    errors = _check_growth_claims(ans, pack)
     sh = ans.get("target_share_5y") or {}
     try:
         b, n, u = float(sh["bear"]), float(sh["base"]), float(sh["bull"])
@@ -662,8 +671,6 @@ def check_top_down(ans: Dict[str, Any], pack: Pack) -> List[str]:
         errors.append("share_direction: debe ser gana, mantiene o pierde")
     if not str(ans.get("rationale") or "").strip():
         errors.append("rationale: falta explicación")
-    if not (ans.get("evidence") or []):
-        errors.append("evidence: falta evidencia citada")
     return errors
 
 

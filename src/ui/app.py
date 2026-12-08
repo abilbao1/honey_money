@@ -1033,7 +1033,7 @@ def create_app(
             _ctx(
                 request,
                 "journal",
-                "Diario, noticias y calendario",
+                "Noticias, calendario y diario",
                 view=journal_view,
                 news_view=news_view,
                 active_tab=active_tab,
@@ -1089,11 +1089,11 @@ def create_app(
         finally:
             conn.close()
 
-    # --- Phase 5: Investment Journal, News & Calendar (3 tabs: Diario | Noticias | Calendario) ---
+    # --- Phase 5: News, Calendar & Investment Journal (3 tabs: Noticias | Calendario | Diario) ---
     @app.get("/journal", response_class=HTMLResponse)
     def journal_page(
         request: Request,
-        tab: str = "diario",
+        tab: Optional[str] = None,
         ticker: Optional[str] = None,
         strategy: Optional[str] = None,
         scope: str = "all",
@@ -1101,7 +1101,12 @@ def create_app(
         agenda_days: int = 30,
         show_resolved: bool = False,
     ):
-        active_tab = tab if tab in ("diario", "noticias", "calendario") else "diario"
+        if tab in ("noticias", "calendario", "diario"):
+            active_tab = tab
+        elif ticker or strategy:
+            active_tab = "diario"
+        else:
+            active_tab = "noticias"
         clean_scope = scope if scope in ("all", "portfolio", "watchlist") else "all"
         clean_type = event_type if event_type in ("all", "earnings", "dividend", "milestone") else "all"
         view = D.load_journal_view(ticker_filter=ticker, strategy_filter=strategy)
@@ -1117,7 +1122,7 @@ def create_app(
             _ctx(
                 request,
                 "journal",
-                "Diario, noticias y calendario",
+                "Noticias, calendario y diario",
                 view=view,
                 news_view=news_view,
                 active_tab=active_tab,

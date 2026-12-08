@@ -136,7 +136,7 @@
 <div class="row row-deck row-cards mb-3">
   <div class="col-6 col-lg-3">
     <div class="card"><div class="card-body p-3">
-      <div class="subheader">Precio hoy y techo DEEP</div>
+      <div class="subheader">Precio hoy</div>
       <div class="h2 mb-1 num">{{ view.price_usd|usd(2) }}</div>
       {% if dl.has_deep %}
         <div class="small num text-secondary">Techo DEEP: <strong>{{ dl.max_acceptable_price|usd(2) }}</strong> ({{ dl.distance_to_max_pct|pct(1, true) }})</div>
@@ -387,66 +387,103 @@
   </div>
 </div>
 
-<!-- BLOCK A: Strategy exit criteria (live FAST / overextension vs config thresholds) -->
-{% if tr.exit_criteria %}
+<!-- BLOCK 1: Criterios de salida (estrategia FAST/sobreextensión + reglas de invalidación DEEP) -->
 <div class="card mb-3">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div>
-      <span class="hm-eyebrow">Bloque 1 · Estrategia</span>
+      <span class="hm-eyebrow">Bloque 1 · Criterios de salida</span>
       <h3 class="card-title m-0">Criterios de salida de {{ view.selected_strategy_label }}</h3>
     </div>
-    <span class="text-secondary small">Referencias principales validadas en 2012–2026</span>
+    <span class="text-secondary small">Salir por deterioro en estrategia o por doble invalidación de tesis</span>
   </div>
   <div class="card-body">
-    <div class="row g-3">
-      {% for ec in tr.exit_criteria %}
-      <div class="{% if tr.exit_criteria|length == 1 %}col-12{% else %}col-md-6{% endif %}">
-        <div class="border rounded p-3 h-100" style="background:var(--hm-surface-subtle);">
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-            <strong class="small">{{ ec.title }}</strong>
-            <span class="fed-pill fed-pill-{{ ec.color }}">{{ ec.status_label }}</span>
-          </div>
-          <div class="small mb-1">
-            <span class="text-secondary">Regla:</span> <strong>{{ ec.rule_label }}</strong>
-          </div>
-          <div class="small num mb-1">
-            <span class="text-secondary">Lectura actual:</span> <strong>{{ ec.current_text }}</strong>
-          </div>
-          {% if ec.exit_steps %}
-          <ul class="list-unstyled small mb-2 mt-2">
-            {% for stp in ec.exit_steps %}
-              <li class="d-flex flex-wrap justify-content-between align-items-center gap-1 py-1 border-top">
-                <span>
-                  <strong>{{ stp.label }}</strong> ({{ stp.share_pct|pct(0) }}): {{ stp.reference }}
-                  {% if stp.trigger_level is not none %}<strong class="num">{{ stp.trigger_level|usd(2) }}</strong>{% endif %}
-                </span>
-                <span class="fed-pill {% if stp.triggered %}fed-pill-red{% else %}fed-pill-none{% endif %}" style="font-size:0.68rem;">{{ stp.status }}</span>
-              </li>
-            {% endfor %}
-          </ul>
-          {% endif %}
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div class="text-secondary" style="font-size:0.76rem;">{{ ec.note }}</div>
-            {% if ec.recommends_technical %}
-              <a href="/technical?ticker={{ view.ticker }}&strategy={{ view.selected_strategy }}" class="btn btn-sm py-0 px-2 btn-outline-primary">
-                Ir a Técnico →
-              </a>
+    {% if tr.exit_criteria %}
+    <div class="mb-3">
+      <h4 class="hm-subhead mt-0 mb-2">Vía 1 · Deterioro o sobreextensión en {{ view.selected_strategy_label }}</h4>
+      <div class="row g-3">
+        {% for ec in tr.exit_criteria %}
+        <div class="{% if tr.exit_criteria|length == 1 %}col-12{% else %}col-md-6{% endif %}">
+          <div class="border rounded p-3 h-100" style="background:var(--hm-surface-subtle);">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <strong class="small">{{ ec.title }}</strong>
+              <span class="fed-pill fed-pill-{{ ec.color }}">{{ ec.status_label }}</span>
+            </div>
+            <div class="small mb-1">
+              <span class="text-secondary">Regla:</span> <strong>{{ ec.rule_label }}</strong>
+            </div>
+            <div class="small num mb-1">
+              <span class="text-secondary">Lectura actual:</span> <strong>{{ ec.current_text }}</strong>
+            </div>
+            {% if ec.exit_steps %}
+            <ul class="list-unstyled small mb-2 mt-2">
+              {% for stp in ec.exit_steps %}
+                <li class="d-flex flex-wrap justify-content-between align-items-center gap-1 py-1 border-top">
+                  <span>
+                    <strong>{{ stp.label }}</strong> ({{ stp.share_pct|pct(0) }}): {{ stp.reference }}
+                    {% if stp.trigger_level is not none %}<strong class="num">{{ stp.trigger_level|usd(2) }}</strong>{% endif %}
+                  </span>
+                  <span class="fed-pill {% if stp.triggered %}fed-pill-red{% else %}fed-pill-none{% endif %}" style="font-size:0.68rem;">{{ stp.status }}</span>
+                </li>
+              {% endfor %}
+            </ul>
             {% endif %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div class="text-secondary" style="font-size:0.76rem;">{{ ec.note }}</div>
+              {% if ec.recommends_technical %}
+                <a href="/technical?ticker={{ view.ticker }}&strategy={{ view.selected_strategy }}" class="btn btn-sm py-0 px-2 btn-outline-primary">
+                  Ir a Técnico →
+                </a>
+              {% endif %}
+            </div>
           </div>
         </div>
+        {% endfor %}
       </div>
-      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="{% if tr.exit_criteria %}border-top pt-3{% endif %}">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h4 class="hm-subhead my-0">Vía 2 · Reglas de invalidación de tesis</h4>
+        {% if tr.cross_confirmed %}
+          <span class="fed-pill fed-pill-red">Tesis rota · criterio de salida</span>
+        {% elif tr.triggered_groups %}
+          <span class="fed-pill fed-pill-amber">Tesis debilitada · prohibido promediar</span>
+        {% else %}
+          <span class="fed-pill fed-pill-green">Sin invalidaciones activas</span>
+        {% endif %}
+      </div>
+      <div class="text-secondary small mb-3" style="font-size:0.8rem;">
+        Si falla <strong>1 grupo</strong> (Demanda o Rentabilidad y caja): tesis debilitada — <strong>se prohíbe promediar</strong> hasta revisar.
+        Si fallan los <strong>2 grupos a la vez</strong>: tesis rota — <strong>criterio de salida</strong>.
+      </div>
+      {% if tr.invalidation_rules %}
+        <div class="row g-2">
+          {% for rl in tr.invalidation_rules %}
+          <div class="col-md-6">
+            <div class="border rounded p-2 px-3 small h-100" style="background:var(--hm-surface-subtle);{% if rl.triggered %}border-color:var(--fed-red) !important;{% endif %}">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                <span class="fed-pill fed-pill-blue" style="font-size:0.68rem;">{{ rl.group_label }}</span>
+                <span class="fed-pill fed-pill-{{ rl.status_color }}">{{ rl.status }}</span>
+              </div>
+              <div>{{ rl.description }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-secondary small">Sin reglas de invalidación DEEP registradas para esta estrategia.</div>
+      {% endif %}
     </div>
   </div>
 </div>
-{% endif %}
 
-<!-- BLOCK B: Specific DEEP thesis monitoring (Invalidations with cross-group rule + Milestones traffic lights) -->
+<!-- BLOCK 2: Indicadores de tesis (Semáforo de hitos de confirmación) -->
 <div class="card mb-3">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div>
-      <span class="hm-eyebrow">Bloque 2 · Tesis DEEP</span>
-      <h3 class="card-title m-0">Vigilancia específica de {{ view.ticker }}</h3>
+      <span class="hm-eyebrow">Bloque 2 · Indicadores de tesis</span>
+      <h3 class="card-title m-0">Semáforo de hitos de confirmación</h3>
     </div>
     {% if view.milestones.confirm %}
     <div class="d-flex gap-1 small">
@@ -457,58 +494,24 @@
     {% endif %}
   </div>
   <div class="card-body">
-    <div class="row g-4">
-      <!-- Left: Invalidation rules (cross-group confirmation) -->
-      <div class="col-lg-5">
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <h4 class="hm-subhead my-0">Reglas de invalidación ({{ tr.invalidation_rules|length }})</h4>
-          {% if tr.cross_confirmed %}
-            <span class="fed-pill fed-pill-red">Doble confirmación N3</span>
-          {% elif tr.triggered_groups %}
-            <span class="fed-pill fed-pill-amber">1 grupo en vigilancia</span>
-          {% endif %}
-        </div>
-        <div class="text-secondary small mb-2" style="font-size:0.78rem;">
-          1 grupo roto = aviso de vigilancia (Nivel 1–2) · <strong>Demanda + Rentabilidad y caja</strong> rotos a la vez = alerta crítica (Nivel 3).
-        </div>
-        {% if tr.invalidation_rules %}
-          <div class="d-flex flex-column gap-2">
-            {% for rl in tr.invalidation_rules %}
-            <div class="border rounded p-2 px-3 small" {% if rl.triggered %}style="border-color:var(--fed-red) !important;"{% endif %}>
-              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                <span class="fed-pill fed-pill-blue" style="font-size:0.68rem;">{{ rl.group_label }}</span>
-                <span class="fed-pill fed-pill-{{ rl.status_color }}">{{ rl.status }}</span>
-              </div>
-              <div>{{ rl.description }}</div>
+    {% if view.milestones.confirm %}
+      <div class="row g-2">
+        {% for m in view.milestones.confirm %}
+        <div class="col-md-6">
+          <div class="border rounded p-2 px-3 small h-100">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <span class="fed-pill fed-pill-{{ m.color }}">{{ m.status_es }}</span>
+              <span class="text-secondary num">Límite: {{ m.deadline or '—' }}</span>
             </div>
-            {% endfor %}
+            <div class="fw-medium">{{ m.description }}</div>
+            {% if m.rationale %}<div class="text-secondary mt-1" style="font-size: 0.78rem;">{{ m.rationale }}</div>{% endif %}
           </div>
-        {% else %}
-          <div class="text-secondary small">Sin reglas de invalidación DEEP registradas para esta estrategia.</div>
-        {% endif %}
+        </div>
+        {% endfor %}
       </div>
-
-      <!-- Right: Milestones traffic lights (moved from Diario) -->
-      <div class="col-lg-7">
-        <h4 class="hm-subhead mt-0 mb-2">Semáforo de hitos de confirmación ({{ view.milestones.confirm|length }})</h4>
-        {% if view.milestones.confirm %}
-          <div class="d-flex flex-column gap-2">
-            {% for m in view.milestones.confirm %}
-            <div class="border rounded p-2 px-3 small">
-              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                <span class="fed-pill fed-pill-{{ m.color }}">{{ m.status_es }}</span>
-                <span class="text-secondary num">Límite: {{ m.deadline or '—' }}</span>
-              </div>
-              <div class="fw-medium">{{ m.description }}</div>
-              {% if m.rationale %}<div class="text-secondary" style="font-size: 0.78rem;">{{ m.rationale }}</div>{% endif %}
-            </div>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="text-secondary small">Sin hitos de confirmación DEEP registrados para esta estrategia.</div>
-        {% endif %}
-      </div>
-    </div>
+    {% else %}
+      <div class="text-secondary small">Sin hitos de confirmación DEEP registrados para esta estrategia.</div>
+    {% endif %}
   </div>
 </div>
 
@@ -518,7 +521,7 @@
   <div class="card-header d-flex align-items-center justify-content-between">
     <div>
       <span class="hm-eyebrow">Bloque 3 · Evolución</span>
-      <h3 class="card-title m-0">Revisiones de tesis ({{ tr.reviews|length }})</h3>
+      <h3 class="card-title m-0">Revisiones de tesis</h3>
     </div>
   </div>
   <div class="list-group list-group-flush small">

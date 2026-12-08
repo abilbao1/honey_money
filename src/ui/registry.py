@@ -106,14 +106,14 @@ MODULES: Tuple[NavModule, ...] = (
     ),
     NavModule(
         slug="journal",
-        title="Diario, noticias y calendario",
-        short_title="Diario",
+        title="Noticias, calendario y diario",
+        short_title="Noticias",
         block="Seguimiento",
         url="/journal",
-        icon="book",
+        icon="calendar",
         status="ready",
         phase="Fase 5",
-        summary="Registro de decisiones y evaluación post-venta frente al S&P 500, titulares recientes de contexto y calendario unificado de resultados, dividendos e hitos DEEP.",
+        summary="Titulares recientes de contexto, calendario unificado de resultados, dividendos e hitos DEEP, y diario de decisiones con evaluación post-venta.",
     ),
     # Block 4: Control (Track record & Settings)
     NavModule(

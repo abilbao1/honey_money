@@ -91,3 +91,30 @@ def test_historical_analogs_point_in_time_and_triangulation_discrepancy():
     txt = G.prompt_text(tri)
     assert "DISCREPANCIA ALTA" in txt
     assert "Vía 1" in txt and "Vía 2" in txt and "Vía 3" in txt
+
+
+def test_check_top_down_and_bottom_up_allow_empty_evidence_when_pack_is_empty():
+    from src.deep.validate import Pack
+
+    td_ans = {
+        "share_direction": "mantiene",
+        "target_share_5y": {"bear": 0.0014, "base": 0.0016, "bull": 0.0022},
+        "rationale": "Supuesto neutral ante la ausencia de hechos cualitativos en el paquete.",
+        "evidence": [],
+    }
+    assert G.check_top_down(td_ans, Pack({}, {})) == []
+    # Still rejects fabricated citations even when pack is empty
+    assert G.check_top_down({**td_ans, "evidence": ["F999"]}, Pack({}, {}))
+    # Still requires citations when facts exist
+    assert G.check_top_down(td_ans, Pack({"F1": ("hecho", "cita")}, {}))
+
+    bu_ans = {
+        "year1_growth": 0.08,
+        "year2_growth": 0.06,
+        "range_y1_y2": {"low": 0.04, "high": 0.10},
+        "confidence": "baja",
+        "rationale": "Sin hechos disponibles en el paquete.",
+        "evidence": [],
+    }
+    assert G.check_bottom_up(bu_ans, Pack({}, {})) == []
+    assert G.check_bottom_up(bu_ans, Pack({}, {"S:revenue_ttm": 100.0}))

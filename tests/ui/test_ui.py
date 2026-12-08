@@ -303,15 +303,16 @@ def test_real_local_data_screens_render_completely(tmp_path, monkeypatch):
     deck_tech_strat = tech_view["selected"].get("strategy_id") or ""
     deck_tech_q = f"&strategy={deck_tech_strat}" if deck_tech_strat else ""
     for u5, tok5 in (
-        ("/journal", "Diario, noticias y calendario"),
+        ("/journal", "Noticias, calendario y diario"),
         ("/journal?tab=noticias", "Noticias recientes"),
         ("/journal?tab=calendario", "Calendario de empresas seguidas"),
+        ("/journal?tab=diario", "Evaluación de posiciones cerradas"),
         ("/allocate?amount=2500&currency=EUR", "porcentaje óptimo de liquidez"),
         ("/company/DECK", "Vista 360°"),
         ("/company/DECK?tab=deep", "chart-deep-scenarios"),
         (f"/company/DECK?tab=tecnico{deck_tech_q}", "tv-chart"),
         ("/company/DECK?tab=seguimiento", "Semáforo de hitos"),
-        ("/company/DECK?tab=novedades", "Noticias de contexto"),
+        ("/company/DECK?tab=novedades", "Solo contexto · nunca disparan revisión"),
         ("/company/DECK?tab=diario", "Línea temporal completa"),
     ):
         r5 = client.get(u5)
@@ -419,7 +420,7 @@ def test_phase5_journal_allocate_and_company_360_ui_flows(tmp_path: Path, monkey
     assert r_sell.status_code == 303
     assert "msg=" in r_sell.headers["location"]
 
-    j_html = client.get("/journal").text
+    j_html = client.get("/journal?tab=diario").text
     assert "Precio por encima de valor" in j_html
     assert "Seguimiento inicial limpio." in j_html
     assert "Fotos congeladas al entrar" not in j_html

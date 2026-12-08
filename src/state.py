@@ -882,7 +882,7 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                     "cik": s["cik"],
                     "ticker": s["ticker"],
                     "strategy_id": s["strategy_id"],
-                    "title": f"Calcular análisis técnico de {s['ticker']} ({s['strategy_label']})",
+                    "title": f"Análisis técnico de {s['ticker']} ({s['strategy_label']})",
                     "detail": "DEEP completado y cerca o bajo precio máximo. El análisis técnico propone los tramos de entrada.",
                     "url": f"/technical?ticker={s['ticker']}&strategy={s['strategy_id']}",
                     "cta": "Ir a Análisis técnico",
@@ -961,7 +961,7 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                 "cik": ovr["cik"],
                 "ticker": tk,
                 "strategy_id": sid,
-                "title": f"Calcular análisis técnico de salida de {tk} ({lbl})",
+                "title": f"Análisis técnico de salida de {tk} ({lbl})",
                 "detail": (
                     f"Valoración exigente{vp_txt} en cartera. Ejecuta el análisis técnico para fijar los 2 escalones de salida por tendencia."
                 ),
@@ -977,13 +977,14 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                 "kind": "review_watchlist",
                 "priority": 2,
                 "severity": "red" if int(macro_row["alert_level"]) >= 3 else "amber",
-                "title": f"Volatilidad alta ({macro_row['alert_label']}) · abrir Watchlist",
-                "detail": f"Aviso informativo: el mercado está tenso; consulta tus {wl_cnt} empresa(s) en Watchlist por si alguna ha bajado a precio atractivo.",
+                "title": f"Volatilidad alta ({macro_row['alert_label']})",
+                "detail": f"El mercado está tenso; consulta tus {wl_cnt} empresa(s) en Watchlist por si alguna ha bajado a precio atractivo.",
                 "url": "/watchlist",
                 "cta": "Abrir Watchlist",
             })
 
-    tasks.sort(key=lambda t: (t["priority"], t["title"]))
+    _sev_rank = {"red": 0, "amber": 1, "blue": 2, "green": 3, "none": 4}
+    tasks.sort(key=lambda t: (_sev_rank.get(t.get("severity", "none"), 9), t["priority"], t["title"]))
     return tasks
 
 

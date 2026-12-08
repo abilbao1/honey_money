@@ -1,16 +1,12 @@
 {% extends "base.html" %}
 
 {% block content %}
-{% set cur_tab = active_tab|default('diario') %}
+{% set cur_tab = active_tab|default('noticias') %}
 {% set nv = news_view %}
 
-<!-- 3 clean tabs: Diario | Noticias | Calendario -->
+<!-- 3 clean tabs: Noticias | Calendario | Diario -->
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-  <nav class="hm-tabs mb-0 flex-grow-1" role="tablist" aria-label="Secciones de diario, noticias y calendario">
-    <a href="/journal?tab=diario" class="hm-tab {% if cur_tab == 'diario' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'diario' else 'false' }}">
-      Diario
-      {% if view.notes %}<span class="hm-tab-count">{{ view.notes|length }}</span>{% endif %}
-    </a>
+  <nav class="hm-tabs mb-0 flex-grow-1" role="tablist" aria-label="Secciones de noticias, calendario y diario">
     <a href="/journal?tab=noticias&scope={{ nv.scope if nv else 'all' }}" class="hm-tab {% if cur_tab == 'noticias' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'noticias' else 'false' }}">
       Noticias
       {% if nv and nv.news_groups %}<span class="hm-tab-count">{{ nv.news_groups|length }}</span>{% endif %}
@@ -18,6 +14,10 @@
     <a href="/journal?tab=calendario&scope={{ nv.scope if nv else 'all' }}&event_type={{ nv.event_type if nv else 'all' }}&agenda_days={{ nv.agenda_days if nv else 30 }}" class="hm-tab {% if cur_tab == 'calendario' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'calendario' else 'false' }}">
       Calendario
       {% if nv and nv.agenda %}<span class="hm-tab-count">{{ nv.agenda|length }}</span>{% endif %}
+    </a>
+    <a href="/journal?tab=diario" class="hm-tab {% if cur_tab == 'diario' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'diario' else 'false' }}">
+      Diario
+      {% if view.notes %}<span class="hm-tab-count">{{ view.notes|length }}</span>{% endif %}
     </a>
   </nav>
   {% if cur_tab in ('noticias', 'calendario') %}
@@ -389,7 +389,7 @@
 {% endblock %}
 
 {% block scripts %}
-{% if active_tab|default('diario') == 'calendario' and news_view %}
+{% if active_tab|default('noticias') == 'calendario' and news_view %}
 <script src="/static/vendor/fullcalendar.min.js"></script>
 <script src="/static/vendor/fullcalendar-es.min.js"></script>
 <script>

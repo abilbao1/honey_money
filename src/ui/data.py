@@ -1768,7 +1768,7 @@ def load_company_360_view(
                 nr["headline"] = html.unescape(str(nr.get("headline") or ""))
                 nr["summary"] = html.unescape(str(nr.get("summary") or ""))
                 news_rows.append(nr)
-                if len(news_rows) >= 20:
+                if len(news_rows) >= 5:
                     break
         cal_end = (date.fromisoformat(today_iso) + timedelta(days=180)).isoformat()
         cal_rows = [

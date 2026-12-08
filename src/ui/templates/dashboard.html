@@ -384,21 +384,31 @@
 </div>
 
 <!-- ROW 2: Siguientes pasos + Requiere tu atención + Próximos 15 días -->
-<div class="row row-cards mb-4">
+<div class="row row-cards mb-4 align-items-start">
   <div class="col-lg-8">
     {% if summary.recommended_tasks %}
+    {% set _task_badges = {
+      'review_deep': 'Revisar DEEP',
+      'run_technical_exit': 'Salida técnica',
+      'macro_update': 'Macro',
+      'review_watchlist': 'Watchlist',
+      'run_fast': 'FAST',
+      'run_technical': 'Técnico',
+      'run_deep': 'DEEP'
+    } %}
     <div class="card mb-4">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title m-0">Siguientes pasos recomendados</h3>
       </div>
       <div class="list-group list-group-flush">
         {% for t in summary.recommended_tasks %}
-        <div class="list-group-item py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
-          <div class="small" style="min-width:220px;flex:1;">
-            <span class="fed-pill fed-pill-{{ t.severity or 'amber' }} me-2">{{ t.title }}</span>
-            <span class="text-secondary">{{ t.detail }}</span>
+        <div class="list-group-item py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div style="min-width:220px;flex:1;">
+            <span class="fed-pill fed-pill-{{ t.severity or 'amber' }} me-2">{{ _task_badges.get(t.kind, 'Acción') }}</span>
+            <strong class="small">{{ t.title }}</strong>
+            <div class="text-secondary small mt-1">{{ t.detail }}</div>
           </div>
-          <a href="{{ t.url }}" class="btn btn-sm btn-outline-primary flex-shrink-0">{{ t.cta or 'Ir' }} →</a>
+          <a href="{{ t.url }}" class="btn btn-sm {% if t.severity == 'red' %}btn-danger{% else %}btn-outline-primary{% endif %} flex-shrink-0">{{ t.cta or 'Ir' }} →</a>
         </div>
         {% endfor %}
       </div>
@@ -487,7 +497,7 @@
       {% endif %}
 
       {% if summary.quiet_companies %}
-      <div class="card-footer py-2">
+      <div class="card-footer py-3">
         <details>
           <summary class="small text-secondary" style="cursor:pointer;">
             Sin novedades ({{ summary.quiet_companies|length }} empresa(s))
@@ -506,7 +516,7 @@
   </div>
 
   <div class="col-lg-4">
-    <div class="card h-100">
+    <div class="card">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title m-0">Próximos {{ summary.upcoming_days or 15 }} días</h3>
         <a href="/journal?tab=calendario" class="btn btn-sm btn-outline-secondary">Calendario →</a>

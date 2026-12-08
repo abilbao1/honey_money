@@ -521,15 +521,18 @@ def test_weekly_review_dismiss_deep_read_news_filter_and_liquidity(tmp_path: Pat
     assert "Línea temporal completa" in dia_html
     assert "Añadir nota</h3>" in dia_html
 
-    # 8. Diario global search placeholder, tabs (Diario/Noticias/Calendario) & Macro LLM-only button
-    j_html = client.get("/journal").text
+    # 8. Diario global search placeholder, tabs (Noticias/Calendario/Diario) & Macro LLM-only button
+    n_html = client.get("/journal").text
+    assert "Noticias, calendario y diario" in n_html
+    assert n_html.index("/journal?tab=noticias") < n_html.index("/journal?tab=calendario") < n_html.index("/journal?tab=diario")
+    j_html = client.get("/journal?tab=diario").text
     assert "Buscar ticker o nombre" in j_html
     assert "Filtrar ticker" not in j_html
-    assert "/journal?tab=noticias" in j_html
-    assert "/journal?tab=calendario" in j_html
     m_html = client.get("/macro").text
     assert "Termómetro interno" not in m_html
     assert "Actualizar Macro y seguidas" not in m_html
+    tr_html = client.get("/track-record?tab=forward").text
+    assert tr_html.count("Calibración de proyecciones DEEP") == 1
 
     # 9. Voiding a liquidity-funded trade restores cash_eur accurately
     conn_v = db.connect()

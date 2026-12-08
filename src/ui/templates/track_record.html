@@ -758,29 +758,6 @@
     </div>
   </div>
 
-  <!-- Compact DEEP projection calibration bar integrated in header -->
-  <div class="card mb-3">
-    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
-      <div class="d-flex flex-wrap align-items-center gap-2">
-        <strong>Calibración de proyecciones DEEP</strong>
-        {{ info_tip('tr-cal', 'Contrasta los ingresos y el margen FCF − SBC proyectados por el modelo DEEP frente a los estados financieros reales que publique cada empresa en la SEC al cerrar el ejercicio (independiente del ruido bursátil a corto plazo).') }}
-        {% if cs.closed_count > 0 %}
-          <span class="fed-pill fed-pill-green num">{{ cs.closed_count }} cierres</span>
-          <span class="text-secondary num">Error med. ingresos: <strong class="text-body">{{ cs.median_rev_error_pct|pct(1, true) }}</strong></span>
-          <span class="text-secondary num">· Error med. margen: <strong class="text-body">{{ cs.median_margin_error_pts|pct(1, true) }}</strong></span>
-          <span class="text-secondary num">· En banda: <strong class="text-body">{{ cs.in_band_rev_pct|pct(0) }}</strong></span>
-        {% else %}
-          <span class="fed-pill fed-pill-none num">0 cierres comprobados</span>
-          <span class="text-secondary num">{{ cs.pending_count }} periodos abiertos ({{ calibration.total_analyses }} fichas DEEP){% if cs.next_period_end %} · próximo cierre: <strong class="text-body">{{ cs.next_period_end }}</strong>{% endif %}</span>
-        {% endif %}
-      </div>
-      <div class="d-flex align-items-center gap-2">
-        <a href="#calibracion" class="btn btn-sm btn-outline-secondary py-0">Ver detalle</a>
-        <a href="/deep" class="btn btn-sm btn-outline-secondary py-0">Sesgo en DEEP →</a>
-      </div>
-    </div>
-  </div>
-
   <!-- Filter bar: strategy + time-range -->
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -885,12 +862,17 @@
     </div>
   </div>
 
-  <!-- Collapsible DEEP Projection Calibration detail (auto-expanded once closed periods exist) -->
+  <!-- Single DEEP Projection Calibration block (auto-expanded once closed periods exist) -->
   <details class="card mb-3" id="calibracion" {% if calibration.closed %}open{% endif %}>
     <summary class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2" style="cursor:pointer;">
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="card-title mb-0">Calibración de proyecciones DEEP (ingresos y margen FCF − SBC)</span>
-        <span class="fed-pill fed-pill-none num">{{ cs.closed_count }} cerrados · {{ cs.pending_count }} pendientes</span>
+        <span class="card-title mb-0">Calibración de proyecciones DEEP</span>
+        <span onclick="event.stopPropagation();">{{ info_tip('tr-cal', 'Contrasta los ingresos y el margen FCF − SBC proyectados por el modelo DEEP frente a los estados financieros reales que publique cada empresa en la SEC al cerrar el ejercicio (independiente del ruido bursátil a corto plazo).') }}</span>
+        {% if cs.closed_count > 0 %}
+          <span class="fed-pill fed-pill-green num">{{ cs.closed_count }} cerrados · {{ cs.pending_count }} pendientes</span>
+        {% else %}
+          <span class="fed-pill fed-pill-none num">0 cerrados · {{ cs.pending_count }} pendientes</span>
+        {% endif %}
       </div>
       <span class="text-secondary small">Desplegar ▾</span>
     </summary>

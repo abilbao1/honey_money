@@ -1,7 +1,7 @@
-{# Reusable Tab 4: Novedades, SEC, Insiders, Noticias y Calendario de una empresa. #}
-<div class="row row-cards mb-3">
+{# Reusable Tab 4: Novedades (Disparadores + Próximas fechas arriba, Noticias a todo lo ancho, Historial resuelto abajo). #}
+<div class="row row-cards mb-3 align-items-start">
   <div class="col-lg-7">
-    <div class="card mb-3">
+    <div class="card">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title m-0">Disparadores SEC, Insiders y seguimiento</h3>
         <span class="fed-pill {% if view.pending_triggers %}fed-pill-red{% else %}fed-pill-green{% endif %}">
@@ -61,42 +61,13 @@
       </div>
       {% endif %}
     </div>
-
-    <!-- Context News (Finnhub) -->
-    <div class="card">
-      <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Noticias de contexto ({{ view.news|length }})</h3>
-        <span class="text-secondary small">Solo contexto · nunca disparan revisión por sí solas</span>
-      </div>
-      {% if view.news %}
-      <div class="list-group list-group-flush">
-        {% for art in view.news %}
-        <div class="list-group-item py-2 small">
-          <div class="text-secondary num">{{ art.published_at }}{% if art.source %} · {{ art.source }}{% endif %}</div>
-          <div class="fw-medium">
-            {% if art.url %}
-              <a href="{{ art.url }}" target="_blank" rel="noopener">{{ art.headline }}</a>
-            {% else %}
-              {{ art.headline }}
-            {% endif %}
-          </div>
-          {% if art.summary %}<div class="text-secondary mt-1" style="font-size: 0.78rem;">{{ art.summary }}</div>{% endif %}
-        </div>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="card-body small text-secondary">
-        Sin titulares recientes guardados para {{ view.ticker }}. Pulsa <strong>Actualizar todo</strong> en <a href="/">Inicio</a>.
-      </div>
-      {% endif %}
-    </div>
   </div>
 
   <div class="col-lg-5">
     <!-- Upcoming calendar events for this company -->
-    <div class="card mb-3">
+    <div class="card">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Próximas fechas ({{ view.calendar|length }})</h3>
+        <h3 class="card-title m-0">Próximas fechas</h3>
         <a href="/journal?tab=calendario" class="btn btn-sm btn-outline-secondary">Calendario global →</a>
       </div>
       {% if view.calendar %}
@@ -122,27 +93,57 @@
       </div>
       {% endif %}
     </div>
-
-    {% if view.history_events %}
-    <details class="q-detail">
-      <summary><span>Historial de eventos resueltos/descartados ({{ view.history_events|length }})</span></summary>
-      <div class="detail-body p-0">
-        <div class="list-group list-group-flush small">
-          {% for ev in view.history_events %}
-          <div class="list-group-item py-2 text-secondary">
-            <div class="d-flex justify-content-between">
-              <span class="badge bg-secondary-lt text-secondary">{{ ev.status }}</span>
-              <span class="num">{{ ev.event_date }}</span>
-            </div>
-            <div class="mt-1">{{ ev.title }}</div>
-            {% if ev.resolved_by_analysis_id %}
-              <a href="/deep/{{ ev.resolved_by_analysis_id }}/diff">Ver revisión DEEP #{{ ev.resolved_by_analysis_id }} →</a>
-            {% endif %}
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-    </details>
-    {% endif %}
   </div>
 </div>
+
+<!-- Full-width News (up to 5 recent items) -->
+<div class="card mb-3">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h3 class="card-title m-0">Noticias</h3>
+    <span class="text-secondary small">Solo contexto · nunca disparan revisión por sí solas</span>
+  </div>
+  {% if view.news %}
+  <div class="list-group list-group-flush">
+    {% for art in view.news %}
+    <div class="list-group-item py-2 small">
+      <div class="text-secondary num">{{ art.published_at }}{% if art.source %} · {{ art.source }}{% endif %}</div>
+      <div class="fw-medium">
+        {% if art.url %}
+          <a href="{{ art.url }}" target="_blank" rel="noopener">{{ art.headline }}</a>
+        {% else %}
+          {{ art.headline }}
+        {% endif %}
+      </div>
+      {% if art.summary %}<div class="text-secondary mt-1" style="font-size: 0.78rem;">{{ art.summary }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card-body small text-secondary">
+    Sin titulares recientes guardados para {{ view.ticker }}. Pulsa <strong>Actualizar todo</strong> en <a href="/">Inicio</a>.
+  </div>
+  {% endif %}
+</div>
+
+<!-- Full-width Resolved Events History at bottom -->
+{% if view.history_events %}
+<details class="q-detail">
+  <summary><span>Historial de eventos resueltos</span></summary>
+  <div class="detail-body p-0">
+    <div class="list-group list-group-flush small">
+      {% for ev in view.history_events %}
+      <div class="list-group-item py-2 text-secondary">
+        <div class="d-flex justify-content-between">
+          <span class="badge bg-secondary-lt text-secondary">{{ ev.status }}</span>
+          <span class="num">{{ ev.event_date }}</span>
+        </div>
+        <div class="mt-1">{{ ev.title }}</div>
+        {% if ev.resolved_by_analysis_id %}
+          <a href="/deep/{{ ev.resolved_by_analysis_id }}/diff">Ver revisión DEEP #{{ ev.resolved_by_analysis_id }} →</a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</details>
+{% endif %}
